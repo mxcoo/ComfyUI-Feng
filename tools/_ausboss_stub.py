@@ -90,7 +90,13 @@ def _install_server() -> None:
     class PromptServer:
         # 给个占位实例：几个节点模块在 import 阶段就会往前缀属性上打标记、注册路由，
         # instance 为 None 会让整个模块 import 失败（真实 ComfyUI 里它启动时就被赋值）。
-        instance = types.SimpleNamespace(routes=MagicMock(name="instance.routes"), app=MagicMock(name="instance.app"))
+        instance = types.SimpleNamespace(
+            routes=MagicMock(name="instance.routes"),
+            app=MagicMock(name="instance.app"),
+            # node_pause_shot.py 在建路由时直接读 server.send_sync 并保存引用
+            send_sync=MagicMock(name="instance.send_sync"),
+            client_id="ausboss-stub",
+        )
         routes = MagicMock(name="routes")
         last_node_id = None
         client_id = None

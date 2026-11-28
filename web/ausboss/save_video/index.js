@@ -40,8 +40,8 @@ function getLoopEnabled(node) {
 }
 
 // The Preview steps switch: the hidden `step_preview` widget (the card hides it).
-// On, the player shows each step of the clip's first frame while it is
-// being made, and a STOP button joins the tools for the run.
+// On, the player shows each step of the clip while it is being made (a few
+// of its frames in a loop), and a STOP button joins the tools for the run.
 function stepsOn(state) {
   return state.stepsWidget?.value === true;
 }
@@ -131,7 +131,7 @@ function buildPreview(node) {
   loopButton.classList.add("ausboss-steps-loop");
   const stopButton = makeToolButton("STOP", "立即停止本次运行。队列里的下一次运行仍会开始。");
   stopButton.classList.add("ausboss-steps-stop");
-  const stepsButton = panelSwitch("预览步骤", "生成过程中在这里显示片段的第一帧，一步一步更新，并带一个停止按钮。默认关闭。");
+  const stepsButton = panelSwitch("预览步骤", "生成过程中在这里显示片段：每一步之后循环播放其中几帧，并带一个停止按钮。默认关闭。");
   tools.classList.add("ausboss-steps-tools");
   tools.append(stopButton, loopButton);
   stage.append(video, image, status, tools);

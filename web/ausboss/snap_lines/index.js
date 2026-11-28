@@ -376,7 +376,7 @@ app.registerExtension({
       name: "拖动时对齐成线",
       type: "boolean",
       defaultValue: true,
-      category: ["🆎 AusBoss", "Canvas", "对齐成线"],
+      category: ["🆎 AusBoss", "画布", "对齐成线"],
       tooltip:
         "拖动或缩放的节点和组会和周围的自动对齐，" +
         "并用青色线标出对齐的是谁。拖动时按住 Shift 可以跳过。",

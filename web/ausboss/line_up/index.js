@@ -495,7 +495,7 @@ app.registerExtension({
       name: "选中工具条上的对齐按钮",
       type: "boolean",
       defaultValue: true,
-      category: ["🆎 AusBoss", "Canvas", "对齐按钮"],
+      category: ["🆎 AusBoss", "画布", "对齐按钮"],
       tooltip:
         "选中两个或更多节点或分组时，它们上方的工具条会多出一个按钮 " +
         "用来把它们对齐、统一大小或者等距排开。",
@@ -508,7 +508,7 @@ app.registerExtension({
       name: "一起缩放选中的节点",
       type: "boolean",
       defaultValue: true,
-      category: ["🆎 AusBoss", "Canvas", "一起缩放"],
+      category: ["🆎 AusBoss", "画布", "一起缩放"],
       tooltip:
         "选中两个或更多节点时，拖动其中一个的边或角会把它们一起缩放： " +
         "一列共用一个宽度，一行共用一个高度，网格两者都共用。",

@@ -11,13 +11,16 @@ import { chainCallback, notifyAusbossChange } from "../shared/index.mjs";
 import { formatWidgetVisibility } from "../shared/save_video_formats.mjs";
 import { hideInputsInDef } from "../shared/widget_visibility.mjs";
 import { castChips } from "../shared/h3_cast_chips.mjs";
+import { FULL, fullPromptBox, isEdited, promptTab, promptTabs, simpleEditedNote } from "../shared/h3_full_prompt.mjs";
 import { cameraChoiceLabel, clipSetsDuration } from "../shared/h3_duration.mjs";
 import { loadImagePreview, loadImageStrip } from "../shared/load_image_strip.mjs";
 import { momentStrip } from "../shared/moment_strip.mjs";
 import { mountWidgetCard } from "../shared/widget_card.mjs";
+import { copiesGrain, grainFromLinked } from "../shared/grain_auto.mjs";
 import { FONT_UI, THEME } from "../shared/theme.mjs";
 import { SOCKETLESS_CHOICE, SOCKETLESS_TEXT, commitWidgetValue, markSocketless, resetUnknownValues } from "../shared/widget_card_math.mjs";
 import { mediaViewQuery } from "../shared/media_list.mjs";
+import { readsFill, readsFit } from "../shared/image_resize_rows.mjs";
 import { gearIconSvg, openSettingsMenu } from "../shared/settings_menu.mjs";
 import { SEAM_MENU, SEAM_MUTE_TITLES, isBlendIn, seamCornerReserve } from "../shared/stitch_seam.mjs";
 import { NUMBER_LOOK_MENU, TEXT_LOOK_MENU, setTextLook, textLook, textLookCornerReserve } from "../shared/text_look.mjs";
@@ -26,6 +29,21 @@ import { valueToTake, wiredLimits } from "../shared/wired_limits.mjs";
 
 // The Source lists preview the hovered file straight from ComfyUI's /view.
 const viewUrl = (value) => api.apiURL(`/view?${mediaViewQuery(value)}`);
+
+// Film Grain's Auto: what the multiplier comes to for the picture on hand.
+// The node's live stage (js/shared/live_stage.mjs) keeps Auto's own picks
+// on node.__ausbossAuto once it knows the picture; until then a plain dash.
+// Film Grain's Auto notes: the number each multiplier gives ("= 0.27"), from
+// Auto's pick, or from the match while a picture to copy grain from is wired
+// (js/shared/grain_auto.mjs keeps both).
+function autoNote(node, which) {
+  const picked = copiesGrain(node) ? node.__ausbossMatch : node.__ausbossAuto;
+  const widget = node.widgets?.find((item) => item.name === `auto_${which}`);
+  const times = Number(widget?.value);
+  if (!picked || !Number.isFinite(times)) return "= -";
+  if (which === "size") return `= ${Math.min(16, Math.max(0.5, picked.size * times)).toFixed(1)} px`;
+  return `= ${Math.min(1, Math.max(0, picked[which] * times)).toFixed(2)}`;
+}
 
 const isMode = (name, ...modes) => (values) => modes.includes(values[name]);
 // Load Image: the choices that read the width and height boxes.
@@ -76,6 +94,24 @@ function seamCorner(node, card) {
     },
   };
 }
+// Color Match: one line under Method that says what the picked method does,
+// so the short pill names need no trip to the tooltip.
+const COLOR_MATCH_METHOD_HINTS = {
+  lab: "把颜色整体挪到一致。稳妥的默认项。",
+  rgb: "和 lab 一样，只是直接在红、绿、蓝上算。",
+  mkl: "适合色相被整体转动、不只是偏移的情况。",
+  histogram: "精确对齐。最强，也最硬。",
+  kept: "用于编辑：把编辑前的图接到参考上。",
+};
+function colorMatchMethodHint() {
+  const element = document.createElement("div");
+  element.style.cssText = "display:flex;align-items:center;height:100%;padding:0 2px;box-sizing:border-box;"
+    + `color:${THEME.faint};font:11px/14px ${FONT_UI};`;
+  return {
+    element,
+    sync: (values) => { element.textContent = COLOR_MATCH_METHOD_HINTS[values.method] ?? ""; },
+  };
+}
 // Text, Integer and Float: the gear in the card's corner picks the node's
 // look, the usual box or big and centred (shared/text_look.mjs). The look is
 // kept on the node, not in a widget, so the node's inputs and saved values
@@ -119,10 +155,37 @@ const CARDS = {
       { widget: "edge_length", label: "边", suffix: "px", when: isMode("target_mode", "longest_edge", "shortest_edge") },
       { widget: "megapixels", label: "预算", suffix: "MP", when: isMode("target_mode", "megapixels") },
       { widget: "scale_factor", label: "缩放", suffix: "×", when: isMode("target_mode", "scale_factor") },
-      { widget: "keep_proportion", label: "适配", kind: "segment", labels: { cover_crop: "cover" } },
-      { widget: "fill_color", label: "填充", kind: "color", when: isMode("keep_proportion", "pad") },
+      { widget: "keep_proportion", label: "适配", kind: "segment", labels: { cover_crop: "cover" }, when: readsFit },
+      { widget: "fill_color", label: "填充", kind: "color", when: readsFill },
       { widget: "divisible_by", label: "倍数" },
       { widget: "interpolation", label: "滤镜", kind: "select" },
+    ],
+  },
+  // One node, many small jobs: a new job is a new choice in the list, and
+  // its own rows show only while it is picked.
+  AUSBOSS_NODES_ImageToolbox: {
+    minWidth: 280,
+    resetUnknown: { width: 512, height: 512, position: "top left", move_right: 0, move_down: 0 },
+    rows: [
+      { widget: "job", label: "任务", kind: "select" },
+      { widget: "pieces", label: "切片数", when: isMode("job", "split sheet at gaps") },
+      { widget: "width", label: "宽度", suffix: "px", when: isMode("job", "cut a piece") },
+      { widget: "height", label: "高度", suffix: "px", when: isMode("job", "cut a piece") },
+      { widget: "position", label: "位置", kind: "select", when: isMode("job", "cut a piece") },
+      { widget: "move_right", label: "右移", suffix: "px", when: isMode("job", "cut a piece") },
+      { widget: "move_down", label: "下移", suffix: "px", when: isMode("job", "cut a piece") },
+    ],
+  },
+  AUSBOSS_NODES_PauseShot: { minWidth: 260, first: true, hide: ["view"], socketless: ["view"], rows: [
+    { widget: "pause", label: "暂停", onText: "等我取景", offText: "直接运行" },
+  ] },
+  AUSBOSS_NODES_PhotoCamera: {
+    minWidth: 260,
+    rows: [
+      { widget: "fov", label: "镜头", suffix: "°", step: 1, decimals: 1, title: "照片横向有多宽，单位为度。把 MoGe 的“获取视角”接到这里。" },
+      { group: "advanced", label: "更多" },
+      { widget: "pad_factor", label: "裁剪边距", suffix: "×", step: 0.05, decimals: 2, group: "advanced" },
+      { widget: "canvas_width", label: "360 宽", suffix: "px", step: 256, snap: true, group: "advanced" },
     ],
   },
   AUSBOSS_NODES_EditLock: {
@@ -145,6 +208,7 @@ const CARDS = {
     rows: [
       { widget: "strength", label: "强度" },
       { widget: "method", label: "方法", kind: "segment", labels: { histogram: "hist" }, titles: { histogram: "histogram" } },
+      { panel: colorMatchMethodHint, height: 28 },
       { widget: "reference_mode", label: "参考", kind: "segment", labels: { reference: "reference", first_frame: "首帧" } },
       { widget: "invert_mask", label: "反转遮罩" },
     ],
@@ -169,7 +233,7 @@ const CARDS = {
     // A workflow saved before Seam existed holds the card's own empty value
     // in the slot Seam now takes; it loads as classic. One saved with Seam
     // holds it in Paste onto's slot, and loads as crop.
-    resetUnknown: { seam: "classic", paste_onto: "crop" },
+    resetUnknown: { seam: "classic", paste_onto: "crop", follow_changes: false },
     // Seam and Paste onto have no row and no socket: the gear menu sets them.
     hide: ["seam", "paste_onto"],
     socketless: ["seam", "paste_onto"],
@@ -177,6 +241,7 @@ const CARDS = {
     rows: [
       { widget: "color_match", label: "色调匹配" },
       { widget: "fix_edge_halo", label: "修复边缘光晕", mute: isBlendIn, muteTitle: SEAM_MUTE_TITLES.fix_edge_halo },
+      { widget: "follow_changes", label: "跟随变化", mute: isBlendIn, muteTitle: SEAM_MUTE_TITLES.follow_changes },
     ],
   },
   AUSBOSS_NODES_CropForInpaint: {
@@ -373,35 +438,43 @@ const CARDS = {
   // alone, with its {a|b} choice sets.
   AUSBOSS_NODES_PromptVariations: {
     minWidth: 300,
-    rows: [{ widget: "text", kind: "textarea", placeholder: "A woman in a {red|blue|green} {sweater|jacket}. One choice is picked from each set.", height: 100, grow: true }],
+    rows: [{ widget: "text", kind: "textarea", placeholder: "一位穿 {红|蓝|绿} {毛衣|外套} 的女性。每组里挑一个。", height: 100, grow: true }],
   },
   // All the words go in the box, and the strip under it shows when each
   // moment plays. The pictures, the video, the voice and the song arrive on
   // sockets, and each picture's job sits under the words.
   AUSBOSS_NODES_H3PromptWriter: {
     minWidth: 420,
-    hide: ["job_1", "job_2", "job_3", "job_4", "video_job"],
-    socketless: ["job_1", "job_2", "job_3", "job_4", "video_job"],
-    resetUnknown: { sound: "", music: "", clip_sound: false },
+    hide: ["job_1", "job_2", "job_3", "job_4", "video_job", "full_prompt"],
+    socketless: ["job_1", "job_2", "job_3", "job_4", "video_job", "full_prompt"],
+    resetUnknown: { sound: "", music: "", clip_sound: false, full_prompt: "", tidy: false },
     rows: [
-      { section: "发生什么" },
+      // Simple is the card as it always was; Full prompt shows the prompt the
+      // node wrote and sends an edit made there instead (js/shared/h3_full_prompt.mjs).
+      { panel: promptTabs, height: 30 },
+      { panel: simpleEditedNote, height: 30, when: (values, node) => promptTab(node) !== FULL && isEdited(values) },
+      { section: "H3 收到的内容", when: (values, node) => promptTab(node) === FULL },
+      { panel: fullPromptBox, height: 210, grow: true, when: (values, node) => promptTab(node) === FULL },
+      { section: "发生了什么", when: (values, node) => promptTab(node) !== FULL },
       {
+        when: (values, node) => promptTab(node) !== FULL,
         widget: "script", kind: "textarea", height: 118, grow: true,
         placeholder: "写清楚发生什么，每件事一行。图片 1 是 @1。空一行表示切到新场景。\n\n换人：留空，或写清谁上。想要新造型可单独写一行：@1 看起来像金发、穿黑色卫衣的女人。",
       },
-      { panel: momentStrip, height: 76 },
-      { widget: "sound", label: "声音", placeholder: "雨打在窗户上" },
-      { widget: "music", label: "音乐", placeholder: "慢速钢琴：音乐让它更响" },
+      { panel: momentStrip, height: 76, when: (values, node) => promptTab(node) !== FULL },
+      { widget: "sound", label: "声音", placeholder: "窗上的雨声", when: (values, node) => promptTab(node) !== FULL },
+      { widget: "music", label: "音乐", placeholder: "舒缓钢琴：加了音乐会更响", when: (values, node) => promptTab(node) !== FULL },
       { section: "图片与设置" },
       { panel: castChips, height: 30 },
-      { widget: "seconds", label: "秒数", suffix: "s", readOnlyText: (node, values) => clipSetsDuration(node, values) ? "跟随片段" : "", readOnlyTitle: "这个视频任务用传进来的片段，所以 Length 用不上。" },
+      { widget: "seconds", label: "秒数", suffix: "s", readOnlyText: (node, values) => clipSetsDuration(node, values) ? "取自片段" : "", readOnlyTitle: "这个视频任务使用传入的片段，所以不使用“长度”。" },
       { widget: "camera", label: "机位", kind: "select", labels: cameraChoiceLabel },
       { widget: "look", label: "外观", kind: "select" },
       { group: "more", label: "更多" },
       { widget: "song_start", label: "歌曲起点", suffix: "s", decimals: 1, trimZeros: true, group: "more" },
-      { widget: "cut_on_beat", label: "节拍点切换", group: "more" },
+      { widget: "cut_on_beat", label: "时刻对齐节拍", group: "more" },
       { widget: "language", label: "语言", group: "more" },
-      { widget: "clip_sound", label: "片段自带声音", group: "more" },
+      { widget: "clip_sound", label: "素材自带声音", group: "more" },
+      { widget: "tidy", label: "整理我的台词", group: "more" },
     ],
   },
   // Saved by a 1.x release, these two hold that empty value too and open
@@ -440,9 +513,13 @@ const CARDS = {
     // card (js/load_audio); max_seconds is the Duration there. The card
     // hides it, so App mode can still show it as a field.
     minWidth: 280, first: true, hide: ["upload", "max_seconds"],
+    // Older saves hand clean_up the upload button's empty value.
+    resetUnknown: { clean_up: false },
     rows: [
       { widget: "audio", label: "来源", kind: "select",
-        button: { text: PANEL_LABELS.load, title: "把声音文件上传到 ComfyUI 的输入文件夹", onClick: (node) => node.widgets?.find((w) => w.name === "upload")?.callback?.() } },
+        button: { text: PANEL_LABELS.load, title: "把声音文件上传到 ComfyUI 的 input 文件夹", onClick: (node) => node.widgets?.find((w) => w.name === "upload")?.callback?.() } },
+      { widget: "clean_up", label: "清理", onText: PANEL_LABELS.on, offText: PANEL_LABELS.off,
+        title: "用于人声录音。开启后会剪掉开头和结尾的安静部分，去掉嗡嗡声和嘶嘶声，并让音量保持均匀。关闭则按原样输出声音。" },
     ],
   },
   // Load Image: the file, then where it is in the folder and the size it
@@ -500,6 +577,68 @@ const CARDS = {
       { widget: "fps", label: "帧率", top: true, when: (values) => !formatReads("crf")(values) },
       { widget: "pingpong", label: "往返", onText: "正放、倒放", offText: "off" },
       { widget: "save_metadata", label: PANEL_LABELS.embed, onText: PANEL_LABELS.on, offText: PANEL_LABELS.off, when: formatReads("save_metadata"), title: "开启后会把工作流嵌进视频文件里，把这个文件拖回画布就能还原出产出它的图。" },
+    ],
+  },
+  // The strengths at the top and the bottom of the curve box. The curve
+  // itself (js/strength_curve) sits above the card and owns the hidden
+  // `points` widget.
+  AUSBOSS_NODES_StrengthCurve: {
+    minWidth: 320, hide: ["points"], socketless: ["points"],
+    rows: [
+      { widget: "high", label: "上", step: 0.05, decimals: 2, title: "曲线框顶部对应的强度。1 为满强度。" },
+      { widget: "low", label: "下", step: 0.05, decimals: 2, title: "曲线框底部对应的强度。0 为关闭。" },
+    ],
+  },
+  // Film Grain, Cut Out and Keep Detail show their result: the card sits
+  // above the preview panel (js/input_preview), which owns the hidden
+  // preview switch.
+  // Auto picks the amount and size from the picture (js/shared/live_stage.mjs
+  // measures it), or copies grain_from's grain (the node's run works out the
+  // match); Amount, Size and, while copying, Color then read as multipliers
+  // in their own boxes (auto_amount, auto_size, auto_color), so each mode
+  // keeps its own numbers.
+  AUSBOSS_NODES_FilmGrain: {
+    minWidth: 300, first: true,
+    resetUnknown: { auto: false, auto_amount: 1, auto_size: 1, auto_color: 1 },
+    rows: [
+      // With a picture on grain_from, Auto copies its grain: "on" reads
+      // "match", and Color counts from the match too.
+      { widget: "auto", label: "自动", onText: (node) => (grainFromLinked(node) ? "match" : "on"), offText: "off" },
+      { section: "1 × = 自动挑的值", when: (v, node) => Boolean(v.auto) && !grainFromLinked(node) },
+      { section: "1 × = 匹配值", when: (v, node) => Boolean(v.auto) && grainFromLinked(node) },
+      { widget: "amount", label: "强度", when: (v) => !v.auto },
+      { widget: "size", label: "尺寸", suffix: "px", when: (v) => !v.auto },
+      { widget: "auto_amount", label: "强度", suffix: "\u00d7", when: (v) => Boolean(v.auto), note: (node) => autoNote(node, "amount") },
+      { widget: "auto_size", label: "尺寸", suffix: "\u00d7", when: (v) => Boolean(v.auto), note: (node) => autoNote(node, "size") },
+      { widget: "roughness", label: "粗糙度" },
+      { widget: "color", label: "颜色", when: (v, node) => !(v.auto && grainFromLinked(node)) },
+      { widget: "auto_color", label: "颜色", suffix: "\u00d7", when: (v, node) => Boolean(v.auto) && grainFromLinked(node), note: (node) => autoNote(node, "color") },
+      { widget: "moving", label: "视频颗粒", onText: "moving", offText: "still" },
+      { group: "advanced", label: "更多" },
+      { widget: "seed", label: "种子", group: "advanced" },
+    ],
+  },
+  AUSBOSS_NODES_CutOut: {
+    minWidth: 300, first: true,
+    rows: [
+      { widget: "keep", label: "保留", kind: "segment", labels: { white: "白色部分", black: "黑色部分" } },
+      { widget: "grow", label: "扩张", suffix: "px" },
+      { widget: "feather", label: "羽化", suffix: "px" },
+      { widget: "clean_edges", label: "清理边缘" },
+      { group: "advanced", label: "更多" },
+      { widget: "clear_haze", label: "清除薄雾", group: "advanced" },
+      { widget: "solid_above", label: "高于此值为实", group: "advanced" },
+      { widget: "smooth_frames", label: "视频平滑", suffix: "fr", group: "advanced" },
+    ],
+  },
+  AUSBOSS_NODES_KeepDetail: {
+    minWidth: 300, first: true,
+    rows: [
+      { widget: "detail_size", label: "细节大小", suffix: "px" },
+      { widget: "strength", label: "强度" },
+      { widget: "color_detail", label: "细节", onText: "颜色 + 明暗", offText: "仅明暗" },
+      { group: "advanced", label: "更多" },
+      { widget: "edge_safe", label: "保护边缘", group: "advanced" },
     ],
   },
 };

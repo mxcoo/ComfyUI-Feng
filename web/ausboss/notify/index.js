@@ -43,7 +43,7 @@ app.registerExtension({
         "提示词队列清空时播放一声柔和的两音提示，这样"
         + "长时间的视频渲染可以在另一个窗口跑，不必一直"
         + "盯着。关闭则 ComfyUI 不出声。",
-      category: ["🆎 AusBoss", "Notifications", "完成提示音"],
+      category: ["🆎 AusBoss", "通知", "完成提示音"],
       onChange(value) {
         enabled = !!value;
       },

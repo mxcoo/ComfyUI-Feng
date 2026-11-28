@@ -39,7 +39,7 @@ app.registerExtension({
       name: "在右键菜单里放「清除 VRAM」",
       type: "boolean",
       defaultValue: true,
-      category: ["🆎 AusBoss", "Memory", "清空显存菜单"],
+      category: ["🆎 AusBoss", "显存", "清空显存菜单"],
       tooltip:
         "右键空白画布可用「清除显存」：卸载所有模型并释放 "
         + "ComfyUI 服务器上的内存。关掉就不显示这一项。",

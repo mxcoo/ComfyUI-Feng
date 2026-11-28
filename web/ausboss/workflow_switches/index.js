@@ -626,7 +626,7 @@ function newChoice(state) {
     showToast({ summary: "工作流开关", detail: `这就是“${same.title}”的设置。先改一项设置，再按 + 选项。` });
     return;
   }
-  const title = suggestTitle({ nodes: [{ title: "Choice" }] }, settings.switches.map((entry) => entry.title));
+  const title = suggestTitle({ nodes: [{ title: "选项" }] }, settings.switches.map((entry) => entry.title));
   const made = addChoice(settings, { title, snapshots });
   if (made.id === null) {
     showToast({ summary: "工作流开关", severity: "warn", detail: `一张卡片最多放 ${SWITCHES_MAX} 个选项。` });
@@ -744,7 +744,7 @@ function showMenu(state, key, anchor) {
     menu.append(choice);
   };
   const rule = () => menu.append(el("div", "ausboss-ws-menu-rule"));
-  item("Rename", () => startRename(state, key));
+  item("重命名", () => startRename(state, key));
   item("选中它的节点", () => selectMembers(state, key), { title: "选中这个开关会开、会关的所有节点" });
   rule();
   const takeOut = () => item(

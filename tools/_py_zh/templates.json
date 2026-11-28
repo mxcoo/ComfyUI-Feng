@@ -1,7 +1,7 @@
 {
  "messages": [
   {
-   "text": "⟦0⟧ expected a BHWC IMAGE batch.",
+   "text": "⟦0⟧ 需要 BHWC 格式的 IMAGE 批次。",
    "sites": [
     "ausboss/nodes/_batch_helpers.py:11",
     "ausboss/nodes/_inpaint_crop_helpers.py:204",
@@ -10,368 +10,521 @@
    ]
   },
   {
-   "text": "Math Expression does not allow the ⟦0⟧ operator.",
+   "text": "Crop For Inpaint 的 rescale_algorithm 只能是 ⟦0⟧ 之一，不能是 '⟦1⟧'。",
    "sites": [
-    "ausboss/nodes/_math_helpers.py:116",
-    "ausboss/nodes/_math_helpers.py:123"
+    "ausboss/nodes/_inpaint_crop_helpers.py:230",
+    "ausboss/nodes/_inpaint_crop_helpers.py:449"
    ]
   },
   {
-   "text": "Transform: frame ⟦0⟧ produced dimensions that differ from frame 0.",
+   "text": "Math Expression 不允许使用 ⟦0⟧ 运算符。",
+   "sites": [
+    "ausboss/nodes/_math_helpers.py:113",
+    "ausboss/nodes/_math_helpers.py:120"
+   ]
+  },
+  {
+   "text": "Transform：第 ⟦0⟧ 帧算出的尺寸与第 0 帧不一致。",
    "sites": [
     "ausboss/nodes/_transform_engine.py:392",
-    "ausboss/nodes/_transform_engine.py:473"
+    "ausboss/nodes/_transform_engine.py:471"
    ]
   },
   {
-   "text": "⟦0⟧ expected a BHW MASK.",
+   "text": "models/loras 里找不到 LoRA 文件：⟦0⟧",
    "sites": [
-    "ausboss/nodes/_inpaint_crop_helpers.py:214",
-    "ausboss/nodes/_preview_helpers.py:66"
+    "ausboss/nodes/_lora_helpers.py:196",
+    "ausboss/nodes/_lora_helpers.py:193"
    ]
   },
   {
-   "text": "⟦0⟧ has no sound in it.",
-   "sites": [
-    "ausboss/nodes/_audio_trim_helpers.py:114",
-    "ausboss/nodes/_audio_trim_helpers.py:144"
-   ]
-  },
-  {
-   "text": "⟦0⟧ received an empty IMAGE batch.",
+   "text": "⟦0⟧ 收到的 IMAGE 批次是空的。",
    "sites": [
     "ausboss/nodes/_batch_helpers.py:14",
     "ausboss/nodes/_preview_helpers.py:49"
    ]
   },
   {
-   "text": "A PSD here holds 1 to ⟦0⟧ layers.",
+   "text": "⟦0⟧ 需要 BHW 格式的 MASK。",
    "sites": [
-    "ausboss/nodes/_psd_helpers.py:95"
+    "ausboss/nodes/_inpaint_crop_helpers.py:214",
+    "ausboss/nodes/_preview_helpers.py:66"
    ]
   },
   {
-   "text": "A PSD holds pictures up to ⟦0⟧ px a side.",
+   "text": "混合遮罩批次 ⟦0⟧ 无法广播到 ⟦1⟧ 帧局部重绘结果。",
    "sites": [
-    "ausboss/nodes/_psd_helpers.py:92"
+    "ausboss/nodes/_inpaint_crop_helpers.py:703",
+    "ausboss/nodes/_inpaint_crop_helpers.py:1219"
    ]
   },
   {
-   "text": "Align Image mode must be one of ⟦0⟧, not '⟦1⟧'.",
+   "text": "遮罩批次 ⟦0⟧ 无法广播到图像批次 ⟦1⟧。",
+   "sites": [
+    "ausboss/nodes/_color_helpers.py:431",
+    "ausboss/nodes/_inpaint_crop_helpers.py:219"
+   ]
+  },
+  {
+   "text": "Align Image 的 crop_position 只能是 ⟦0⟧ 之一，收到的是 '⟦1⟧'。",
+   "sites": [
+    "ausboss/nodes/_align_helpers.py:146"
+   ]
+  },
+  {
+   "text": "Align Image 的 mode 只能取 ⟦0⟧，不能是 '⟦1⟧'。",
    "sites": [
     "ausboss/nodes/_align_helpers.py:110"
    ]
   },
   {
-   "text": "Align Image pad_fill must be one of ⟦0⟧, not '⟦1⟧'.",
+   "text": "Align Image 的 pad_fill 只能取 ⟦0⟧，不能是 '⟦1⟧'。",
    "sites": [
-    "ausboss/nodes/_align_helpers.py:157"
+    "ausboss/nodes/_align_helpers.py:151"
    ]
   },
   {
-   "text": "Describe Picture ⟦0⟧ once, in one looks like line.",
+   "text": "Align Image 的 pad_position 只能是 ⟦0⟧ 之一，收到的是 '⟦1⟧'。",
    "sites": [
-    "ausboss/nodes/_h3_cast_helpers.py:152"
+    "ausboss/nodes/_align_helpers.py:148"
    ]
   },
   {
-   "text": "Fixed frames needs ⟦0⟧s but the source is only ⟦1⟧s. Reduce Fixed frames.",
+   "text": "Color Match 的 method 只能是 ⟦0⟧ 之一，不能是 '⟦1⟧'。",
    "sites": [
-    "ausboss/nodes/_video_load_helpers.py:161"
+    "ausboss/nodes/_color_helpers.py:414"
    ]
   },
   {
-   "text": "Image Compare: at most ⟦0⟧ points in one mix.",
+   "text": "Film Grain：要抄颗粒的图太小（{width}x{height}），每边至少要 {MIN_SIDE * 2} px。",
    "sites": [
-    "ausboss/nodes/_compare_helpers.py:117"
+    "ausboss/nodes/_grain_match_helpers.py:175"
    ]
   },
   {
-   "text": "Image Compare: at most ⟦0⟧ points in one stroke.",
+   "text": "Fixed frames 需要 ⟦0⟧ 秒，但源文件只有 ⟦1⟧ 秒，请减少 Fixed frames。",
    "sites": [
-    "ausboss/nodes/_compare_helpers.py:114"
+    "ausboss/nodes/_video_load_helpers.py:209"
    ]
   },
   {
-   "text": "Image Compare: at most ⟦0⟧ strokes in one mix.",
+   "text": "Frame Interpolate 不认识方法 '⟦0⟧'。请选 '⟦1⟧' 或 '⟦2⟧'。",
    "sites": [
-    "ausboss/nodes/_compare_helpers.py:104"
+    "ausboss/nodes/_interpolate_helpers.py:290"
    ]
   },
   {
-   "text": "Image Compare: pictures up to ⟦0⟧ px a side can be mixed.",
+   "text": "Frame Interpolate 发现 RAFT 权重已损坏：'⟦0⟧'，它的 SHA-256 不以预期的 ⟦1⟧ 开头。",
    "sites": [
-    "ausboss/nodes/_compare_helpers.py:356"
+    "ausboss/nodes/_interpolate_helpers.py:319"
    ]
   },
   {
-   "text": "Image Compare: ⟦0⟧ must be a number.",
+   "text": "Frame Interpolate 无法从 '⟦0⟧' 加载 RAFT-small 光流权重。把缓存文件换成官方权重，或者把方法换成 'blend'。细节看服务器控制台。",
+   "sites": [
+    "ausboss/nodes/_interpolate_helpers.py:350"
+   ]
+  },
+  {
+   "text": "Image Compare 的 ⟦0⟧ 必须是数字。",
    "sites": [
     "ausboss/nodes/_compare_helpers.py:89"
    ]
   },
   {
-   "text": "Image Folder: From must be one of ⟦0⟧, not '⟦1⟧'.",
+   "text": "Image Compare：一条笔画最多 ⟦0⟧ 个点。",
    "sites": [
-    "ausboss/nodes/node_image_folder.py:45"
+    "ausboss/nodes/_compare_helpers.py:114"
    ]
   },
   {
-   "text": "Latent Size: ⟦0⟧×⟦1⟧ is outside the workflow's allowed sizes: ⟦2⟧.",
+   "text": "Image Compare：一次混合最多 ⟦0⟧ 个点。",
+   "sites": [
+    "ausboss/nodes/_compare_helpers.py:117"
+   ]
+  },
+  {
+   "text": "Image Compare：一次混合最多 ⟦0⟧ 条笔画。",
+   "sites": [
+    "ausboss/nodes/_compare_helpers.py:104"
+   ]
+  },
+  {
+   "text": "Image Compare：只能混合每边不超过 ⟦0⟧ px 的图片。",
+   "sites": [
+    "ausboss/nodes/_compare_helpers.py:356"
+   ]
+  },
+  {
+   "text": "Image Folder 的 From 只能取 ⟦0⟧，不能是 '⟦1⟧'。",
+   "sites": [
+    "ausboss/nodes/node_image_folder.py:48"
+   ]
+  },
+  {
+   "text": "LaMa Inpaint 没有打开 '⟦0⟧'：它不是已知的 ⟦1⟧。LaMa 权重文件在加载时会执行代码，所以只认已知的那几份。下载链接在节点的帮助页里。",
+   "sites": [
+    "ausboss/nodes/_lama_helpers.py:80"
+   ]
+  },
+  {
+   "text": "Latent Size：⟦0⟧×⟦1⟧ 不在工作流允许的尺寸里：⟦2⟧。",
    "sites": [
     "ausboss/nodes/node_resolution.py:68"
    ]
   },
   {
-   "text": "LoRA file not found in models/loras: ⟦0⟧",
+   "text": "LoRA Loader：'⟦0⟧'——⟦1⟧「缺 LoRA 就停」默认是开着的，所以这次直接停了，没有缺着它硬渲。改好或删掉这一行，或者在节点的设置菜单（节点上的齿轮图标）里关掉「缺 LoRA 就停」，改成警告后跳过；API 工作流里对应 on_missing: skip。",
    "sites": [
-    "ausboss/nodes/_lora_helpers.py:156"
+    "ausboss/nodes/_lora_helpers.py:588"
    ]
   },
   {
-   "text": "LoRA name matches several files in models/loras: ⟦0⟧",
+   "text": "LoRA 名称在 models/loras 里匹配到多个文件：⟦0⟧",
    "sites": [
-    "ausboss/nodes/_lora_helpers.py:153"
+    "ausboss/nodes/_lora_helpers.py:191"
    ]
   },
   {
-   "text": "LoRA path escapes the loras folders: ⟦0⟧",
+   "text": "LoRA 堆栈不是合法的 JSON：⟦0⟧",
    "sites": [
-    "ausboss/nodes/_lora_helpers.py:163"
+    "ausboss/nodes/_lora_helpers.py:50"
    ]
   },
   {
-   "text": "LoRA stack is not valid JSON: ⟦0⟧",
+   "text": "LoRA 堆栈第 ⟦0⟧ 行必须是对象。",
    "sites": [
-    "ausboss/nodes/_lora_helpers.py:47"
+    "ausboss/nodes/_lora_helpers.py:56"
    ]
   },
   {
-   "text": "LoRA stack row ⟦0⟧ must be an object.",
+   "text": "LoRA 路径超出了 loras 目录：⟦0⟧",
    "sites": [
-    "ausboss/nodes/_lora_helpers.py:53"
+    "ausboss/nodes/_lora_helpers.py:202"
    ]
   },
   {
-   "text": "Load Image + Pad: source_image has ⟦0⟧ channels.",
+   "text": "Load Image + Pad：source_image 有 ⟦0⟧ 个通道。",
    "sites": [
     "ausboss/nodes/node_load_image_pad.py:66"
    ]
   },
   {
-   "text": "Mask by Touch: asking SAM 3 the quick way is off (⟦0⟧); answers are the same, only slower.",
+   "text": "Mask Refine 的 edge_refine '⟦0⟧' 需要 guide_image 输入；接上这个遮罩所属的 RGB 图，或者把 edge_refine 改回 'off'。",
    "sites": [
-    "ausboss/nodes/node_mask_by_touch.py:590"
+    "ausboss/nodes/_mask_helpers.py:472"
    ]
   },
   {
-   "text": "Mask by Touch: the node's picture is unavailable (⟦0⟧).",
+   "text": "Mask Refine 的 edge_refine 只能是 ⟦0⟧ 之一，不能是 '⟦1⟧'。",
    "sites": [
-    "ausboss/nodes/node_mask_by_touch.py:1125"
+    "ausboss/nodes/_mask_helpers.py:470"
    ]
   },
   {
-   "text": "Math Expression allows only numbers, not ⟦0⟧ literals.",
+   "text": "Mask Refine 的 guide_image 是 ⟦0⟧x⟦1⟧，遮罩却是 ⟦2⟧x⟦3⟧；接上这个遮罩所属的那张图。",
    "sites": [
-    "ausboss/nodes/_math_helpers.py:103"
+    "ausboss/nodes/_mask_helpers.py:358"
    ]
   },
   {
-   "text": "Math Expression could not be parsed: ⟦0⟧.",
+   "text": "Mask by Name 拿到 ⟦0⟧ 个遮罩，却有 ⟦1⟧ 处匹配；检测器的结果对不上。",
    "sites": [
-    "ausboss/nodes/_math_helpers.py:158"
+    "ausboss/nodes/_mask_by_name_helpers.py:86"
    ]
   },
   {
-   "text": "Math Expression does not allow keyword arguments to ⟦0⟧().",
+   "text": "Mask by Touch：取不到节点上的图片（⟦0⟧）。",
+   "sites": [
+    "ausboss/nodes/node_mask_by_touch.py:1126"
+   ]
+  },
+  {
+   "text": "Mask by Touch：向 SAM 3 快速提问的通道已关闭（⟦0⟧），结果一样，只是更慢。",
+   "sites": [
+    "ausboss/nodes/node_mask_by_touch.py:591"
+   ]
+  },
+  {
+   "text": "Math Expression 不允许 ⟦0⟧ 语法。",
+   "sites": [
+    "ausboss/nodes/_math_helpers.py:130"
+   ]
+  },
+  {
+   "text": "Math Expression 不允许给 ⟦0⟧() 传关键字参数。",
    "sites": [
     "ausboss/nodes/_math_helpers.py:80"
    ]
   },
   {
-   "text": "Math Expression does not allow ⟦0⟧ syntax.",
+   "text": "Math Expression 只允许数字，不允许 ⟦0⟧ 字面量。",
    "sites": [
-    "ausboss/nodes/_math_helpers.py:133"
+    "ausboss/nodes/_math_helpers.py:100"
    ]
   },
   {
-   "text": "Math Expression knows only the names a, b and c, not ⟦0⟧.",
+   "text": "Math Expression 只认 a、b、c 这三个名字，不认 ⟦0⟧。",
    "sites": [
-    "ausboss/nodes/_math_helpers.py:109"
+    "ausboss/nodes/_math_helpers.py:106"
    ]
   },
   {
-   "text": "Math Expression: ⟦0⟧() takes ⟦1⟧ argument(s), got ⟦2⟧.",
+   "text": "Math Expression 最多 ⟦0⟧ 个字符（收到 ⟦1⟧ 个）。",
+   "sites": [
+    "ausboss/nodes/_math_helpers.py:146"
+   ]
+  },
+  {
+   "text": "Math Expression 解析失败：⟦0⟧。",
+   "sites": [
+    "ausboss/nodes/_math_helpers.py:152"
+   ]
+  },
+  {
+   "text": "Math Expression：⟦0⟧() 不接受这些值（比如对负数开方）。",
+   "sites": [
+    "ausboss/nodes/_math_helpers.py:93"
+   ]
+  },
+  {
+   "text": "Math Expression：⟦0⟧() 需要 ⟦1⟧ 个参数，实际给了 ⟦2⟧ 个。",
    "sites": [
     "ausboss/nodes/_math_helpers.py:89"
    ]
   },
   {
-   "text": "Pad mode must be one of ⟦0⟧, got '⟦1⟧'.",
+   "text": "Merge Batches 不认识 mismatch 策略 ⟦0⟧；应为 ⟦1⟧ 之一。",
+   "sites": [
+    "ausboss/nodes/_batch_helpers.py:101"
+   ]
+  },
+  {
+   "text": "Merge Batches 拼不了 ⟦0⟧ 通道和 ⟦1⟧ 通道的图像；先把两者转成一致。",
+   "sites": [
+    "ausboss/nodes/_batch_helpers.py:104"
+   ]
+  },
+  {
+   "text": "Merge Batches 收到的尺寸不同：a 是 ⟦0⟧x⟦1⟧，b 是 ⟦2⟧x⟦3⟧。选一个缩放策略再拼。",
+   "sites": [
+    "ausboss/nodes/_batch_helpers.py:111"
+   ]
+  },
+  {
+   "text": "PSD 里的图片每边不能超过 ⟦0⟧ px。",
+   "sites": [
+    "ausboss/nodes/_psd_helpers.py:92"
+   ]
+  },
+  {
+   "text": "Pad 的 mode 只能取 ⟦0⟧，实际是 '⟦1⟧'。",
    "sites": [
     "ausboss/nodes/_pad_helpers.py:416"
    ]
   },
   {
-   "text": "Picture ⟦0⟧ is not connected. Connect the new person's picture or remove its looks like line.",
+   "text": "Picture ⟦0⟧ 只描述一次，写成一条 looks like 行。",
    "sites": [
-    "ausboss/nodes/_h3_cast_helpers.py:148"
+    "ausboss/nodes/_h3_cast_helpers.py:213"
    ]
   },
   {
-   "text": "Picture ⟦0⟧ must be a person or character sheet for a swap's looks like line.",
+   "text": "Picture ⟦0⟧ 没有接入，请接上新人物的图片，或删掉它的 looks like 行。",
    "sites": [
-    "ausboss/nodes/_h3_cast_helpers.py:150"
+    "ausboss/nodes/_h3_cast_helpers.py:209"
    ]
   },
   {
-   "text": "Presets: could not read ⟦0⟧: ⟦1⟧",
-   "sites": [
-    "ausboss/nodes/_transform_inputs.py:37"
-   ]
-  },
-  {
-   "text": "Presets: skipped entries that are not W:H integer pairs: ⟦0⟧",
-   "sites": [
-    "ausboss/nodes/_transform_inputs.py:68"
-   ]
-  },
-  {
-   "text": "Presets: ⟦0⟧ is not valid JSON (⟦1⟧); using built-in aspect ratios.",
+   "text": "Presets：⟦0⟧ 不是有效的 JSON（⟦1⟧），改用内置宽高比。",
    "sites": [
     "ausboss/nodes/_transform_inputs.py:45"
    ]
   },
   {
-   "text": "Presets: ⟦0⟧ needs a crop_aspect_ratios list; using built-in aspect ratios.",
+   "text": "Presets：⟦0⟧ 里需要一个 crop_aspect_ratios 列表，改用内置宽高比。",
    "sites": [
     "ausboss/nodes/_transform_inputs.py:52"
    ]
   },
   {
-   "text": "Realign to Source: unknown empty_fill '⟦0⟧'.",
+   "text": "Presets：已跳过不是 W:H 整数对的条目：⟦0⟧",
    "sites": [
-    "ausboss/nodes/_realign_helpers.py:543"
+    "ausboss/nodes/_transform_inputs.py:68"
    ]
   },
   {
-   "text": "Realign to Source: unknown fit '⟦0⟧'.",
+   "text": "Presets：读取 ⟦0⟧ 失败：⟦1⟧",
+   "sites": [
+    "ausboss/nodes/_transform_inputs.py:37"
+   ]
+  },
+  {
+   "text": "Realign to Source：⟦0⟧ 帧源画面配 ⟦1⟧ 帧编辑结果；要么给一帧源画面，要么每帧编辑结果配一帧。",
+   "sites": [
+    "ausboss/nodes/node_realign_to_source.py:163"
+   ]
+  },
+  {
+   "text": "Realign to Source：不认识 empty_fill '⟦0⟧'。",
+   "sites": [
+    "ausboss/nodes/_realign_helpers.py:542"
+   ]
+  },
+  {
+   "text": "Realign to Source：不认识 fit '⟦0⟧'。",
    "sites": [
     "ausboss/nodes/_realign_helpers.py:410"
    ]
   },
   {
-   "text": "Save Image: on_existing must be one of ⟦0⟧.",
+   "text": "Realign to Source：图片的区域 ⟦0⟧ 不在 ⟦1⟧x⟦2⟧ 的画布之内。",
+   "sites": [
+    "ausboss/nodes/_realign_helpers.py:416"
+   ]
+  },
+  {
+   "text": "Realign to Source：拼接器里有 ⟦0⟧ 块画布，编辑结果却是 ⟦1⟧ 帧。",
+   "sites": [
+    "ausboss/nodes/node_realign_to_source.py:169"
+   ]
+  },
+  {
+   "text": "Save Image 不认识格式 '⟦0⟧'。",
+   "sites": [
+    "ausboss/nodes/_image_save_helpers.py:377"
+   ]
+  },
+  {
+   "text": "Save Image 的 on_existing 只能取 ⟦0⟧ 中的一个。",
    "sites": [
     "ausboss/nodes/_image_save_helpers.py:252"
    ]
   },
   {
-   "text": "Save Image: unknown format '⟦0⟧'.",
+   "text": "Save Image：⟦0⟧ 张图太多，最多只能暂存 ⟦1⟧ 张。打开自动保存就能直接落盘。",
    "sites": [
-    "ausboss/nodes/_image_save_helpers.py:331"
+    "ausboss/nodes/_image_hold_helpers.py:128"
    ]
   },
   {
-   "text": "Say what Picture ⟦0⟧'s person looks like, or remove its looks like line.",
+   "text": "Save Video 的格式只能是 ⟦0⟧ 之一，不能是 '⟦1⟧'。",
    "sites": [
-    "ausboss/nodes/_h3_cast_helpers.py:155"
+    "ausboss/nodes/_video_save_helpers.py:300"
    ]
   },
   {
-   "text": "Split Batch needs at least 2 frames to split, but this batch contains ⟦0⟧.",
+   "text": "Select Every Nth 跳过了 ⟦0⟧ 帧，但这批只有 ⟦1⟧ 帧。",
    "sites": [
-    "ausboss/nodes/_batch_helpers.py:74"
+    "ausboss/nodes/_batch_helpers.py:51"
    ]
   },
   {
-   "text": "Stitch Inpaint: edge-halo spread failed (⟦0⟧).",
+   "text": "Select Frame 要第 ⟦0⟧ 帧，但这批只有第 1 到第 ⟦1⟧ 帧（从末尾数是 -1 到 -⟦2⟧）。",
    "sites": [
-    "ausboss/nodes/_inpaint_crop_helpers.py:350"
+    "ausboss/nodes/_batch_helpers.py:31"
    ]
   },
   {
-   "text": "Stitch Inpaint: paste_onto must be 'crop' or 'original', not ⟦0⟧.",
+   "text": "Split Batch 不能在 ⟦0⟧ 帧之后切：共 ⟦1⟧ 帧时，切点要在 1 到 ⟦2⟧ 之间，两边才不会有一边是空的。",
    "sites": [
-    "ausboss/nodes/node_inpaint_crop_stitch.py:485"
+    "ausboss/nodes/_batch_helpers.py:70"
    ]
   },
   {
-   "text": "Stitch Inpaint: seam must be 'classic' or 'blend in', not ⟦0⟧.",
+   "text": "Split Batch 至少要 2 帧才能拆，但这个批次只有 ⟦0⟧ 帧。",
    "sites": [
-    "ausboss/nodes/node_inpaint_crop_stitch.py:482"
+    "ausboss/nodes/_batch_helpers.py:67"
    ]
   },
   {
-   "text": "The bboxes input needs a list of boxes or prompt elements, not a list of ⟦0⟧.",
+   "text": "Stitch Inpaint 的 paste_onto 只能取 'crop' 或 'original'，而不是 ⟦0⟧。",
    "sites": [
-    "ausboss/nodes/_layout_boxes_helpers.py:338"
+    "ausboss/nodes/node_inpaint_crop_stitch.py:512"
    ]
   },
   {
-   "text": "The text on the bboxes input is not valid JSON (⟦0⟧).",
+   "text": "Stitch Inpaint 的边缘光晕扩散失败（⟦0⟧）。",
    "sites": [
-    "ausboss/nodes/_layout_boxes_helpers.py:310"
+    "ausboss/nodes/_inpaint_crop_helpers.py:344"
    ]
   },
   {
-   "text": "This video is no longer in ComfyUI's ⟦0⟧ folder: ⟦1⟧",
+   "text": "Tiled Upscale Stitch 收到 ⟦0⟧ 块和 ⟦1⟧ ⟦2⟧。把 Tiled Upscale 🆎 出来的每一块都按顺序过同一批节点。",
    "sites": [
-    "ausboss/nodes/_media_helpers.py:226"
+    "ausboss/nodes/node_tiled_upscale.py:363"
    ]
   },
   {
-   "text": "Transform: input 'image' expected a BHWC batch, received ⟦0⟧.",
+   "text": "Tiled Upscale 会把这张图切成超过 ⟦0⟧ 块。把百万像素调小，或者把分块尺寸调大。",
    "sites": [
-    "ausboss/nodes/_transform_engine.py:460"
+    "ausboss/nodes/_tile_helpers.py:94"
    ]
   },
   {
-   "text": "Transform: input '⟦0⟧' expected 0..⟦1⟧, received ⟦2⟧.",
-   "sites": [
-    "ausboss/nodes/_transform_engine.py:99"
-   ]
-  },
-  {
-   "text": "Transform: source dimensions must be at most ⟦0⟧ pixels per side.",
+   "text": "Transform 的源尺寸每边最多 ⟦0⟧ 像素。",
    "sites": [
     "ausboss/nodes/_transform_engine.py:134"
    ]
   },
   {
-   "text": "Unsupported video extension: ⟦0⟧.",
+   "text": "Transform 的输入 'image' 需要 BHWC 格式的批次，收到的是 ⟦0⟧。",
    "sites": [
-    "ausboss/nodes/_media_helpers.py:198"
+    "ausboss/nodes/_transform_engine.py:458"
    ]
   },
   {
-   "text": "[AusBoss] Free Memory: ⟦0⟧.",
+   "text": "Transform 的输入 '⟦0⟧' 应在 0..⟦1⟧ 之间，收到的是 ⟦2⟧。",
    "sites": [
-    "ausboss/nodes/node_free_memory.py:47"
+    "ausboss/nodes/_transform_engine.py:99"
    ]
   },
   {
-   "text": "[AusBoss] LaMa frame previews unavailable: ⟦0⟧",
+   "text": "Transform：image 输入要 BHWC、3 或 4 通道，收到的是 ⟦0⟧。",
    "sites": [
-    "ausboss/nodes/_lama_helpers.py:224"
+    "ausboss/nodes/_transform_engine.py:420"
    ]
   },
   {
-   "text": "[AusBoss] Layout Boxes: background not shown on the node (⟦0⟧).",
+   "text": "[AusBoss] LaMa 的逐帧预览不可用：⟦0⟧",
    "sites": [
-    "ausboss/nodes/node_layout_boxes.py:104"
+    "ausboss/nodes/_lama_helpers.py:211"
    ]
   },
   {
-   "text": "[AusBoss] Load Image + Pad: stage preview unavailable (⟦0⟧).",
+   "text": "[AusBoss] Layout Boxes 的背景没有显示在节点上（⟦0⟧）。",
+   "sites": [
+    "ausboss/nodes/node_layout_boxes.py:109"
+   ]
+  },
+  {
+   "text": "[AusBoss] LoRA Loader：'⟦0⟧' 不在保存时的路径上，改用 '⟦1⟧'。",
+   "sites": [
+    "ausboss/nodes/_lora_helpers.py:189"
+   ]
+  },
+  {
+   "text": "[AusBoss] LoRA Loader：'⟦0⟧' 在接上的模型里一个都没匹配到，这趟运行它没起作用。⟦1⟧ 它几乎肯定是给别的基础模型做的——把 LoRA 的基础模型和喂给这个节点的 checkpoint 对一下。",
+   "sites": [
+    "ausboss/nodes/_lora_helpers.py:279"
+   ]
+  },
+  {
+   "text": "[AusBoss] LoRA Loader：跳过 '⟦0⟧'——⟦1⟧ 其余堆叠照旧生效；改好或删掉这一行就不会再提示。",
+   "sites": [
+    "ausboss/nodes/_lora_helpers.py:295"
+   ]
+  },
+  {
+   "text": "[AusBoss] Load Image + Pad 的阶段预览不可用（⟦0⟧）。",
    "sites": [
     "ausboss/nodes/node_load_image_pad.py:90"
    ]
   },
   {
-   "text": "[AusBoss] Stitch Inpaint: ⟦0⟧",
+   "text": "[AusBoss] Stitch Inpaint：局部重绘有 ⟦0⟧ 帧，拼接器是按 ⟦1⟧ 帧建的；只拼前 ⟦2⟧ 帧，丢掉最后 ⟦3⟧ 帧源画面。",
    "sites": [
-    "ausboss/nodes/node_inpaint_crop_stitch.py:493"
+    "ausboss/nodes/_inpaint_crop_helpers.py:687"
    ]
   },
   {
@@ -381,81 +534,285 @@
    ]
   },
   {
-   "text": "[AusBoss] ⟦0⟧: preview unavailable (⟦1⟧).",
+   "text": "[AusBoss] ⟦0⟧：预览不可用（⟦1⟧）。",
    "sites": [
-    "ausboss/nodes/_preview_helpers.py:111"
+    "ausboss/nodes/_preview_helpers.py:144"
    ]
   },
   {
-   "text": "interpolation must be one of ⟦0⟧, got '⟦1⟧'.",
+   "text": "[AusBoss] 局部重绘拼接：{line}",
+   "sites": [
+    "ausboss/nodes/node_inpaint_crop_stitch.py:509"
+   ]
+  },
+  {
+   "text": "[AusBoss] 局部重绘拼接：{notice}",
+   "sites": [
+    "ausboss/nodes/node_inpaint_crop_stitch.py:520"
+   ]
+  },
+  {
+   "text": "[AusBoss] 释放显存：{detail}。",
+   "sites": [
+    "ausboss/nodes/node_free_memory.py:47"
+   ]
+  },
+  {
+   "text": "bboxes 输入要边界框、提示元素，或者同样内容写成 JSON 文本，而不是 ⟦0⟧。",
+   "sites": [
+    "ausboss/nodes/_layout_boxes_helpers.py:316"
+   ]
+  },
+  {
+   "text": "bboxes 输入里的文本不是有效的 JSON（⟦0⟧）。",
+   "sites": [
+    "ausboss/nodes/_layout_boxes_helpers.py:306"
+   ]
+  },
+  {
+   "text": "bboxes 输入需要的是框或提示词元素的列表，而不是由 ⟦0⟧ 组成的列表。",
+   "sites": [
+    "ausboss/nodes/_layout_boxes_helpers.py:331"
+   ]
+  },
+  {
+   "text": "crop_from 只能是 ⟦0⟧ 之一，收到的是 '⟦1⟧'。",
+   "sites": [
+    "ausboss/nodes/_load_image_helpers.py:127"
+   ]
+  },
+  {
+   "text": "interpolation 只能取 ⟦0⟧ 中的一个，收到的是 '⟦1⟧'。",
    "sites": [
     "ausboss/nodes/_resize_helpers.py:229"
    ]
   },
   {
-   "text": "keep_proportion must be one of ⟦0⟧, got '⟦1⟧'.",
+   "text": "keep_proportion 只能取 ⟦0⟧ 中的一个，收到的是 '⟦1⟧'。",
    "sites": [
     "ausboss/nodes/_resize_helpers.py:144"
    ]
   },
   {
-   "text": "target_mode must be one of ⟦0⟧, got '⟦1⟧'.",
+   "text": "ratio 只能是 ⟦0⟧ 之一，收到的是 '⟦1⟧'。",
+   "sites": [
+    "ausboss/nodes/_load_image_helpers.py:129"
+   ]
+  },
+  {
+   "text": "size 只能是 ⟦0⟧ 之一，收到的是 '⟦1⟧'。",
+   "sites": [
+    "ausboss/nodes/_load_image_helpers.py:125"
+   ]
+  },
+  {
+   "text": "target_mode 只能取 ⟦0⟧ 中的一个，收到的是 '⟦1⟧'。",
    "sites": [
     "ausboss/nodes/_resize_helpers.py:76"
    ]
   },
   {
-   "text": "⟦0⟧ ends before the second it should start from. Pick an earlier start.",
+   "text": "{source} 需要一个 MASK。",
    "sites": [
-    "ausboss/nodes/node_h3_prompt_writer.py:101"
+    "ausboss/nodes/_fit_helpers.py:43"
    ]
   },
   {
-   "text": "⟦0⟧ may not contain '..'.",
+   "text": "{source}：几个输入的帧数不一样（{listed} 帧）。要么都给一样的帧数，要么只给一帧。",
    "sites": [
-    "ausboss/nodes/_image_save_helpers.py:89"
+    "ausboss/nodes/_fit_helpers.py:26"
    ]
   },
   {
-   "text": "⟦0⟧ must be a relative name, not a rooted path.",
+   "text": "⟦0⟧ 从 ⟦1⟧ 秒开始，但视频只有 ⟦2⟧ 秒长。",
    "sites": [
-    "ausboss/nodes/_image_save_helpers.py:86"
+    "ausboss/nodes/_video_load_helpers.py:106"
    ]
   },
   {
-   "text": "⟦0⟧ must be an HxWx3 picture.",
+   "text": "⟦0⟧ 在 ⟦1⟧ 秒到 ⟦2⟧ 秒之间没有找到帧（'⟦3⟧'）。",
+   "sites": [
+    "ausboss/nodes/_video_load_helpers.py:356"
+   ]
+  },
+  {
+   "text": "⟦0⟧ 在应当开始的那一秒之前就结束了，请选一个更早的起点。",
+   "sites": [
+    "ausboss/nodes/node_h3_prompt_writer.py:134"
+   ]
+  },
+  {
+   "text": "⟦0⟧ 必须是 HxWx3 的图片。",
    "sites": [
     "ausboss/nodes/_psd_helpers.py:47"
    ]
   },
   {
-   "text": "⟦0⟧ must be ⟦1⟧x⟦2⟧, got ⟦3⟧x⟦4⟧.",
-   "sites": [
-    "ausboss/nodes/_psd_helpers.py:40"
-   ]
-  },
-  {
-   "text": "⟦0⟧ must be ⟦1⟧x⟦2⟧, the size of the flat picture.",
+   "text": "⟦0⟧ 必须是 ⟦1⟧x⟦2⟧，与平铺图的尺寸一致。",
    "sites": [
     "ausboss/nodes/_psd_helpers.py:104"
    ]
   },
   {
-   "text": "⟦0⟧ needs start_seconds smaller than end_seconds.",
+   "text": "⟦0⟧ 必须是 ⟦1⟧x⟦2⟧，实际是 ⟦3⟧x⟦4⟧。",
+   "sites": [
+    "ausboss/nodes/_psd_helpers.py:40"
+   ]
+  },
+  {
+   "text": "⟦0⟧ 必须是相对名称，而不是带根目录的路径。",
+   "sites": [
+    "ausboss/nodes/_image_save_helpers.py:86"
+   ]
+  },
+  {
+   "text": "⟦0⟧ 的 start_seconds 必须小于 end_seconds。",
    "sites": [
     "ausboss/nodes/_video_load_helpers.py:104"
    ]
   },
   {
-   "text": "⟦0⟧ requires ComfyUI's folder_paths at runtime.",
+   "text": "⟦0⟧ 运行时需要 ComfyUI 的 folder_paths。",
    "sites": [
-    "ausboss/nodes/_preview_helpers.py:76"
+    "ausboss/nodes/_preview_helpers.py:78"
    ]
   },
   {
-   "text": "⟦0⟧: could not parse '⟦1⟧'; using mid-gray 128,128,128.",
+   "text": "⟦0⟧ 里不允许出现 '..'。",
+   "sites": [
+    "ausboss/nodes/_image_save_helpers.py:89"
+   ]
+  },
+  {
+   "text": "⟦0⟧：解析不了 '⟦1⟧'，改用中灰 128,128,128。",
    "sites": [
     "ausboss/nodes/_color_helpers.py:83"
+   ]
+  },
+  {
+   "text": "不支持的视频扩展名：⟦0⟧。",
+   "sites": [
+    "ausboss/nodes/_media_helpers.py:196"
+   ]
+  },
+  {
+   "text": "保留细节在 {name} 上需要一个 IMAGE 批次。",
+   "sites": [
+    "ausboss/nodes/_detail_helpers.py:136"
+   ]
+  },
+  {
+   "text": "切块没有名为 {position!r} 的位置。",
+   "sites": [
+    "ausboss/nodes/_cut_piece_helpers.py:51"
+   ]
+  },
+  {
+   "text": "参考图批次 ⟦0⟧ 无法广播到图像批次 ⟦1⟧。",
+   "sites": [
+    "ausboss/nodes/_color_helpers.py:412"
+   ]
+  },
+  {
+   "text": "图像工具箱没有名为 {job!r} 的任务。",
+   "sites": [
+    "ausboss/nodes/node_image_toolbox.py:137"
+   ]
+  },
+  {
+   "text": "局部重绘拼接：seam 只能是 'classic' 或 'blend in'，不是 {seam!r}。",
+   "sites": [
+    "ausboss/nodes/node_inpaint_crop_stitch.py:502"
+   ]
+  },
+  {
+   "text": "局部重绘结果的通道数（⟦0⟧）和裁剪出的图像（⟦1⟧）对不上。",
+   "sites": [
+    "ausboss/nodes/_inpaint_crop_helpers.py:701"
+   ]
+  },
+  {
+   "text": "强度曲线：points 不是合法 JSON（{exc.msg}）。",
+   "sites": [
+    "ausboss/nodes/_curve_helpers.py:54"
+   ]
+  },
+  {
+   "text": "强度曲线：{what} 必须是数字，收到 {value!r}。",
+   "sites": [
+    "ausboss/nodes/_curve_helpers.py:33"
+   ]
+  },
+  {
+   "text": "强度曲线：{what} 必须是有限数值。",
+   "sites": [
+    "ausboss/nodes/_curve_helpers.py:35"
+   ]
+  },
+  {
+   "text": "强度曲线：最多 {MAX_POINTS} 个点，收到 {len(data)} 个。",
+   "sites": [
+    "ausboss/nodes/_curve_helpers.py:58"
+   ]
+  },
+  {
+   "text": "强度曲线：第 {index} 个点必须是 [位置, 数值] 形式。",
+   "sites": [
+    "ausboss/nodes/_curve_helpers.py:64"
+   ]
+  },
+  {
+   "text": "找不到 LaMa 模型 '⟦0⟧'。把 TorchScript 权重放到 ComfyUI/models/lama/⟦1⟧，然后刷新节点的模型列表。",
+   "sites": [
+    "ausboss/nodes/_lama_helpers.py:69"
+   ]
+  },
+  {
+   "text": "抠图：keep 只能是 {', '.join(KEEP_CHOICES)} 之一。",
+   "sites": [
+    "ausboss/nodes/_cut_out_helpers.py:68"
+   ]
+  },
+  {
+   "text": "换人的 looks like 行要求 Picture ⟦0⟧ 是人物图或角色设定图。",
+   "sites": [
+    "ausboss/nodes/_h3_cast_helpers.py:211"
+   ]
+  },
+  {
+   "text": "无法把 ⟦0⟧ 帧局部重绘结果拼进按 ⟦1⟧ 张图建的拼接器：一张图建的会广播，长一些的按回来的帧数裁短，但它变不出从来没有的帧。",
+   "sites": [
+    "ausboss/nodes/_inpaint_crop_helpers.py:692"
+   ]
+  },
+  {
+   "text": "说清 Picture ⟦0⟧ 里的人长什么样，或者删掉它的 looks like 行。",
+   "sites": [
+    "ausboss/nodes/_h3_cast_helpers.py:221"
+   ]
+  },
+  {
+   "text": "起点（⟦0⟧ 秒）超过了 ⟦1⟧ 的结尾，它只有 ⟦2⟧ 秒长。把起点往回拖进声音范围里。",
+   "sites": [
+    "ausboss/nodes/_audio_trim_helpers.py:145"
+   ]
+  },
+  {
+   "text": "这个文件已经不在 ComfyUI 的 ⟦0⟧ 目录里了：⟦1⟧。从节点的列表里重选一次，或者重新上传。",
+   "sites": [
+    "ausboss/nodes/_media_helpers.py:184"
+   ]
+  },
+  {
+   "text": "这个视频已经不在 ComfyUI 的 ⟦0⟧ 目录里了：⟦1⟧",
+   "sites": [
+    "ausboss/nodes/_media_helpers.py:224"
+   ]
+  },
+  {
+   "text": "这里的 PSD 只能有 1 到 ⟦0⟧ 个图层。",
+   "sites": [
+    "ausboss/nodes/_psd_helpers.py:95"
    ]
   }
  ]

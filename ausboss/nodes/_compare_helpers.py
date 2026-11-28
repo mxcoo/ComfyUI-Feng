@@ -117,15 +117,15 @@ def clean_strokes(raw, width: int, height: int) -> list[dict]:
             raise CompareSaveError(f"Image Compare：一次混合最多 {ERASE_MAX_POINTS} 个点。")
         points = [
             (
-                _number(path[index], -ERASE_OUTSIDE, width + ERASE_OUTSIDE, "a stroke's x"),
-                _number(path[index + 1], -ERASE_OUTSIDE, height + ERASE_OUTSIDE, "a stroke's y"),
+                _number(path[index], -ERASE_OUTSIDE, width + ERASE_OUTSIDE, "笔画的 x"),
+                _number(path[index + 1], -ERASE_OUTSIDE, height + ERASE_OUTSIDE, "笔画的 y"),
             )
             for index in range(0, len(path), 2)
         ]
         strokes.append({
-            "erase": bool(_number(item.get("o", 1), 0, 1, "a stroke's kind")),
-            "size": _number(item.get("d"), ERASE_SIZE[0], ERASE_SIZE[1], "a stroke's size"),
-            "soft": _number(item.get("s", 0), 0, 100, "a stroke's softness") / 100.0,
+            "erase": bool(_number(item.get("o", 1), 0, 1, "笔画类型")),
+            "size": _number(item.get("d"), ERASE_SIZE[0], ERASE_SIZE[1], "笔画大小"),
+            "soft": _number(item.get("s", 0), 0, 100, "笔画柔化") / 100.0,
             "points": points,
         })
     return strokes

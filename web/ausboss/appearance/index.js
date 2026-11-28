@@ -107,7 +107,7 @@ app.registerExtension({
         "改动后会立刻给当前打开的工作流重新上色；你手动" +
         "改过颜色的节点仍保持自己的颜色。Custom 使用在" +
         "自定义颜色设置里选的颜色。",
-      category: ["🆎 AusBoss", "Appearance", "节点配色"],
+      category: ["🆎 AusBoss", "外观", "节点配色"],
       onChange(value) {
         const previous = activeScheme;
         activeScheme = value ?? DEFAULT_SCHEME;
@@ -131,7 +131,7 @@ app.registerExtension({
         "主体颜色会自动得出：把所选颜色朝" +
         "深色画布调和。在 Custom 生效时改动它，会立刻给" +
         "当前打开的工作流重新上色。",
-      category: ["🆎 AusBoss", "Appearance", "自定义颜色"],
+      category: ["🆎 AusBoss", "外观", "自定义颜色"],
       onChange(value) {
         const previous = activeCustomColor;
         setActiveCustomColor(value);

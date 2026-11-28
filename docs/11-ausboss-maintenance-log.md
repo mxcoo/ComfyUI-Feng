@@ -4,8 +4,8 @@
 （升级 SOP + 回归清单 + 排错）。讲原理的正文在 [10-ausboss-port.md](10-ausboss-port.md)，
 这里只记事实与操作。
 
-> 一句话现状：本包移植的是上游 `ComfyUI-AusBoss`，当前对齐 **v2.26.4（commit `9e9121a`）**，
-> 55 个节点、界面与文档全中文、后端报错/日志全中文；下拉框**取值**保持英文（理由见第 6 条）。
+> 一句话现状：本包移植的是上游 `ComfyUI-AusBoss`，当前对齐 **v2.29.0（commit `c020e53`）**，
+> 62 个节点、界面与文档全中文、后端报错/日志全中文；下拉框**取值**保持英文（理由见第 6 条）。
 
 ---
 
@@ -21,6 +21,7 @@
 | 2.23.0 | v2.23.0 之后的 main | `6008d31` | 2026-11-11 | 首次整体搬运；含 Edit Lock / Edit Lock Restore / Text Lines / Prompt Variations / FlashVSR Upscale | `1ee8d4a` |
 | 2.24.0 | v2.24.0 | `431941f` | 2026-11-12 | 仅版本元数据（`pyproject.toml` 版本/描述/keywords、`AUSBOSS_JS_VERSION`、CHANGELOG 标题、readme svg）；**代码零变化** | 见本文件所在提交 |
 | 2.26.4 | v2.26.4 | `9e9121a` | 2026-11-17 | 121 个提交：新增 Load Image 节点（第 55 个）、App 模式、Clear VRAM、时间轴改「起点 / 时长 / 终点」三框、H3 Prompt Writer 大扩、前端缓存改启动期白名单、上传 4 GB 上限 | 见本文件所在提交 |
+| 2.29.0 | v2.29.0 | `c020e53` | 2026-11-27 | 176 个提交 / 236 文件：新增 7 个节点（抠图、胶片颗粒、图像工具箱、保留细节、暂停取景、照片相机、强度曲线）、上游自带 i18n 表、Check layout、Load Audio 的 Clean up、LoRA 的 curve 输入、H3 的「整理台词」 | 见本文件所在提交 |
 
 两个提交之间的完整差异（`git diff --stat 6008d31..431941f`）：
 
@@ -34,12 +35,12 @@
 
 ### 1.1 与上游的等价性
 
-忽略「字符串内容」后的 AST 比对结论（`ausboss/nodes/` 下 44 个 `node_*.py`、93 个 py 文件）：
+忽略「字符串内容」后的 AST 比对结论（`ausboss/nodes/` 下 52 个 `node_*.py`、121 个 py 文件）：
 
 | 结论 | 数值 |
 | --- | --- |
-| 上游节点文件 | 45 个 `node_*.py`，注册出 55 个节点（97 个 py 文件） |
-| 我们的节点文件 | 45 个 `node_*.py`，注册出 55 个节点（文件集完全一致，无缺无多） |
+| 上游节点文件 | 52 个 `node_*.py`，注册出 62 个节点（121 个 py 文件） |
+| 我们的节点文件 | 52 个 `node_*.py`，注册出 62 个节点（文件集完全一致，无缺无多） |
 | 逻辑结构不同的文件 | 3 个，均为有意修改：`_frontend_cache.py`（插件目录 + `web/ausboss`）、`_media_helpers.py`（版本改读 `_version.py`）、`_single_copy.py`（不依赖 pyproject 判断重复安装） |
 | f-string 插值表达式 | 与上游一致（唯一例外是重写过的 `_single_copy.py`） |
 
@@ -87,7 +88,7 @@ PY
 
 ---
 
-## 2. 过程记录（2026-11-12 这一轮到底做了什么）
+## 2. 过程记录（2026-11-12 起的三轮同步）
 
 顺序就是实际执行顺序，每步留下「为什么这么做」，方便日后判断哪些是关节、哪些可以重来。
 
@@ -129,7 +130,7 @@ PY
 - **逐个 id 判重后写入**：用户另外装了独立 AusBoss 时以独立那份为准（它还有自己的前端与路由）；
   用 `if id in ...: continue` 而不是清空重建，保证函数可重入；
 - 冷环境（`tools/check_*.py` 里没有注册表）静默返回；
-- 成功后打印 `[Feng] 并入 AusBoss 节点 54 个（本包共 54 个）`。
+- 成功后打印 `[Feng] 并入 AusBoss 节点 62 个（本包共 62 个）`。
 
 这条路径在沙箱里用「伪造 `nodes` 注册表 + 伪造 `comfy_api` + 真正 exec `__init__.py`」验证过
 （`tools/check_ausboss.py` 的加载检查就是照这个思路做的）。
@@ -256,6 +257,57 @@ HEAD（`aaf3ae6`）后面还挂 8 个未发版提交，**这次只跟 tag**，�
 - 顺带把文档里与 JS 已经不一致的编辑器按钮名对齐（`AUSBOSS_NODES_ImageCropRotatePad.md`、`AUSBOSS_NODES_VideoCropRotatePadClip.md` 里的 `Open editor / Save & close / Reset crop / Reset view / Reset transform / Inpaint & Stitch → 打开编辑器 / 保存并关闭 / 重置裁剪 / 重置视图 / 重置变换 / 局部重绘与拼接`），并把 `Aspect ratio`/`Fit to ratio` 换成真实控件名「裁切比例」/「适配比例」。
 - 每次改完都要 `node --input-type=module --check < 文件` 逐个过（本轮踩过两次：把 `addLabeledControl(section, "Fill", color)` 连带右括号一起替换，变成 `addLabeledControl(section, "填充色"), color);`，六个文件语法崩），最后统一跑 `python3 tools/check_all.py`。
 
+### 2.9 第三轮：对齐 v2.29.0（2026-11-28）
+
+上游从 `9e9121a`（2.26.4）走到 `v2.29.0`（`c020e53`）累计 **176 个提交、236 个文件、+25718/−642**：
+
+- 节点 55 → **62**（`node_*.py` 45 → 52，py 文件 97 → 121），帮助文档 55 → **62** 篇，
+  前端模块 143 → **175** 个（含上游新加的 `shared/i18n.mjs`、`shared/i18n_zh.mjs`、`i18n/index.js`），
+  `locales/zh/nodeDefs.json` 54 → **61** 条，示例工作流 12 → **13** 组；`/ausboss/*` 路由与依赖（`[]`）不变。
+- 新节点：抠图、胶片颗粒、图像工具箱、保留细节、暂停取景、照片相机、强度曲线。
+- 行为变化：H3 提示词撰写加「整理台词」（`tidy`、`full_prompt`）、Load Audio 加「清理音频」（`clean_up`）、
+  LoRA 加载器加 `curve` 输入与强度曲线联动、Krea 2 编码加 `reference_curve`、右键新增「检查排版」、
+  Layout Boxes 多一个 `h3_prompt` 输出、`EditLockRestore` 多一个 `remove_tint` 输入。
+
+这一轮的九个步骤与踩到的坑：
+
+1. **跟着 tag，不跟 HEAD**。`v2.29.0` 之后还有 15 个未发版提交，等下一个 tag。
+2. **三方合并照旧**：base = `git archive 9e9121a nodes js`、theirs = `git archive v2.29.0 nodes js`，
+   逐文件 `git merge-file -p --marker-size=7`。结果：新增 63、删除 0、干净合并 269、冲突 27。
+   - js 代码 10 个冲突 + `node_inpaint_crop_stitch.py` 一律取上游侧（中文稍后整体重译）；
+   - `_single_copy.py` 取我们这侧（共存判定是自研的）；
+   - 15 篇 `js/docs/*.md` 冲突整篇取上游英文，之后再走文档翻译批次。
+   - **动手前必须 `cp -a ausboss /tmp/ausboss_bak_v264` 与 `cp -a web/ausboss /tmp/webausboss_bak_v264`**（见 2.7 的事故）。
+3. **import 深度**仍用 `re.sub(r"(?:\.\./)+scripts/", "../../../../scripts/", s)` 归一（本轮 12 个文件），
+   全部 175 个 js/mjs `node --input-type=module --check` 必须 0 失败。
+4. **桩环境要补 `send_sync`**：`node_pause_shot.py:92` 在 import 期就读 `server.send_sync`，
+   `PromptServer.instance` 缺这个属性会 `AttributeError`。`tools/_ausboss_stub.py` 里已加
+   `send_sync=MagicMock(...)` 与 `client_id="ausboss-stub"`。补完 62 节点、`failed_modules == []`。
+5. **重新提取** `python3 tools/ausboss_zh_extract.py` → 62 节点 / 446 输入 / 282 下拉选项 / 436 提示。
+   注意 `inputs` 是 **dict**（name → `{kind,type/options,tooltip}`），写脚本别按 list 处理。
+6. **补译分层**：新增节点走 `tools/_zh_out/batch-10.json`（9 个），变更节点走 `batch-12.json`
+   （只覆盖真的变了的 8 个节点的 name/description/tooltips 增量）。`tools/_ausboss_labels.json` 与
+   `tools/_ausboss_options.json` 是 `{"_note":…, "labels"/"options":{…}}` **两层结构**，
+   合并要写 `{"labels": {**d["labels"], **add}}`，直接 `d.update()` 会写到顶层、构建脚本读不到。
+7. **f-string 双花括号根因修好了**（第二轮的补丁只治了症状）：`tools/_ausboss_py_zh.py` 的
+   `_template()` 原来对 `ast.FormattedValue` 整体 `ast.unparse`，拿到 `{detail}` 再包一层花括号。
+   现在改用 `_format_expr()`（`ast.unparse(value.value)` + `conversion` + `format_spec`），
+   并在 `apply-f` 里加了「重建后出现 `{{` / `}}` 就跳过」的护栏。
+8. **前端文案**：`extract` 得 760 条（纯英文 631），6 份译完回填 336 条、跳过 129 条（已含中文），
+   `apply` 只跑一次；残余 444 条逐条看过，全是 CSS 类名、字体栈、SVG 属性、枚举取值、选择器。
+   另外补翻了 14 条设置页的分类路径（`Notifications→通知`、`Models→模型`、`Memory→显存`、
+   `Mask by Touch→点选取遮罩`、`LoRA Loader→LoRA 加载器`、`Chrome→界面`、`Canvas→画布`、
+   `Appearance→外观`），以及 `widget_cards` 里提示词变体的示例占位文本。
+   **单词类短标签要单独扫一遍**：`label: "…"` / `item("…")` / `textContent = "…"` / `title: "…"` /
+   `setLabel("…")` / `sectionHeading("…")` / `placeholder: "…"` 里的纯英文单词（这轮 77 处，涉及 65 个词：
+   `Size→尺寸`、`Edge→边`、`Budget→预算`、`Fit→适配`、`Filter→滤镜`、`Multiple→倍数`、`Duplicate→复制`、
+   `Shortest/Longest→最短/最长`…）。取值的 `pad`/`resize`/`exact`/`linked`/`sky`/`cam`/`any`/`a + b`/`f(a, b, c)`
+   保持原样；改前先 `grep -rn '=== "Size"'` 确认没有参与比较（本轮全部为纯展示）。
+9. **上游自带的 i18n 表与我们并存**：`shared/i18n.mjs` 的 `t()` 以**英文原文**为键查
+   `shared/i18n_zh.mjs`。我们已经把源码里的英文就地换成中文，所以这些键查不到、原样返回中文——
+   行为正确，只是那份表在中文本包里基本用不上；**不要删**，删了 `pad_panel.mjs` / `transform_editor.mjs`
+   的 `import { t }` 会崩。
+
 ---
 
 ## 3. 升级 SOP（上游发新版时照着做）
@@ -329,21 +381,21 @@ grep -rnE "(===|!==|\.includes\(|setValue\()[^;]*['\"][^'\"]*[\x{4e00}-\x{9fff}]
 
 ---
 
-## 5. 排错：界面上看不到这 55 个节点
+## 5. 排错：界面上看不到这 62 个节点
 
 按顺序查，别跳步：
 
-1. **本机是不是旧代码** —— `git log --oneline -1` 要看得到移植提交；`ausboss\nodes\*.py` 应为 93 个。
+1. **本机是不是旧代码** —— `git log --oneline -1` 要看得到移植提交；`ausboss\nodes\*.py` 应为 121 个。
 2. **有没有重启 ComfyUI** —— 这是新增 Python 包，`Ctrl+F5` 不够，必须重启进程。
-3. **启动日志里有没有这一行** —— `[Feng] 并入 AusBoss 节点 54 个（本包共 54 个）`。
+3. **启动日志里有没有这一行** —— `[Feng] 并入 AusBoss 节点 62 个（本包共 62 个）`。
    没有就说明 `ausboss/` 导入失败，往上找 `Traceback`；常见是某个上游模块缺 `av` / `cv2`，
    那种情况只会少几个节点，不会全没。
 4. **不启动 ComfyUI 直接问工具** —— `python tools\check_ausboss.py`，它会明确报
-   「加载 55 个节点」还是 `failed_modules: [...]`。
+   「加载 62 个节点」还是 `failed_modules: [...]`。
 5. **节点在界面哪儿** —— 节点面板分类 `🆎 AusBoss/…`；搜索框输入 `🆎`、`ausboss` 或中文名都能命中
    （中文名同时追加进了 `SEARCH_ALIASES`）。
 6. **用户另外装了独立 AusBoss** —— 我们的桥会让位给独立那份（同一 id 不覆盖），此时界面上的
-   55 个节点来自独立安装，中文界面由独立安装自己的 locale 决定。
+   62 个节点来自独立安装，中文界面由独立安装自己的 locale 决定。
 
 ---
 

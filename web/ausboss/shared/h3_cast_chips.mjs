@@ -217,7 +217,7 @@ export function castChips(node) {
       element.append(item);
     } else {
       const empty = chip("off");
-      empty.textContent = "+ video";
+      empty.textContent = "+ 视频";
       empty.title = "把视频接到 video，可以照搬它的动作、换掉人、接着往下演，或者给它换条声音。";
       element.append(empty);
     }

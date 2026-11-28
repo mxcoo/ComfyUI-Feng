@@ -9,6 +9,7 @@ from io import BytesIO
 import itertools
 import math
 import os
+import re
 from pathlib import Path
 import threading
 import time

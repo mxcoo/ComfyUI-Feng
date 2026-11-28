@@ -49,7 +49,8 @@ export function isBlendIn(values) {
 
 // Hover hints on the rows blend in does not read.
 export const SEAM_MUTE_TITLES = {
-  fix_edge_halo: "Blend in 用不上 Fix edge halo。要用的先把齿轮菜单里的 Seam 切回 classic。",
+  fix_edge_halo: "融合方式不用「修复边缘光晕」。在齿轮菜单里把接缝切回 classic 就能用。",
+  follow_changes: "融合方式不用「跟随变化」。在齿轮菜单里把接缝切回 classic 就能用。",
 };
 
 // Room the corner tools take from every row's control, so the controls keep

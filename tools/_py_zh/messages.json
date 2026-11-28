@@ -1,1029 +1,1078 @@
 {
  "messages": [
   {
-   "text": "The picture is too large.",
+   "text": "Film Grain 需要一个 IMAGE 批次。",
    "sites": [
-    "ausboss/nodes/_lora_helpers.py:751",
-    "ausboss/nodes/_lora_helpers.py:763",
-    "ausboss/nodes/_lora_helpers.py:869"
+    "ausboss/nodes/_grain_helpers.py:148",
+    "ausboss/nodes/_grain_helpers.py:192",
+    "ausboss/nodes/_grain_match_helpers.py:86"
    ],
    "kind": "raise"
   },
   {
-   "text": "Frame Interpolate needs source and target fps above zero.",
+   "text": "Frame Interpolate 收到的 IMAGE 批次是空的。",
    "sites": [
-    "ausboss/nodes/_interpolate_helpers.py:80",
-    "ausboss/nodes/_interpolate_helpers.py:498"
+    "ausboss/nodes/_interpolate_helpers.py:89",
+    "ausboss/nodes/_interpolate_helpers.py:456"
    ],
    "kind": "raise"
   },
   {
-   "text": "Frame Interpolate received an empty IMAGE batch.",
+   "text": "Frame Interpolate 的源帧率和目标帧率都必须大于 0。",
    "sites": [
-    "ausboss/nodes/_interpolate_helpers.py:76",
-    "ausboss/nodes/_interpolate_helpers.py:355"
+    "ausboss/nodes/_interpolate_helpers.py:93",
+    "ausboss/nodes/_interpolate_helpers.py:599"
    ],
    "kind": "raise"
   },
   {
-   "text": "Krea 2 reference expected a BHWC IMAGE batch.",
+   "text": "Krea 2 参考图需要 BHWC 格式的 IMAGE 批次。",
    "sites": [
-    "ausboss/nodes/_krea2_helpers.py:57",
-    "ausboss/nodes/_krea2_helpers.py:91"
+    "ausboss/nodes/_krea2_helpers.py:59",
+    "ausboss/nodes/_krea2_helpers.py:93"
    ],
    "kind": "raise"
   },
   {
-   "text": "Math Expression is nested too deeply.",
+   "text": "Math Expression 的嵌套层级太深。",
    "sites": [
-    "ausboss/nodes/_math_helpers.py:160",
-    "ausboss/nodes/_math_helpers.py:164"
+    "ausboss/nodes/_math_helpers.py:154",
+    "ausboss/nodes/_math_helpers.py:158"
    ],
    "kind": "raise"
   },
   {
-   "text": "Request body must be a JSON object.",
+   "text": "Stitch Inpaint 需要 Crop For Inpaint、Load Image + Pad 或 Crop + Rotate + Pad 节点提供的拼接器。",
    "sites": [
-    "ausboss/nodes/_lora_helpers.py:857",
-    "ausboss/nodes/_lora_helpers.py:883"
+    "ausboss/nodes/_inpaint_crop_helpers.py:668",
+    "ausboss/nodes/_inpaint_crop_helpers.py:1209"
    ],
    "kind": "raise"
   },
   {
-   "text": "Stitch Inpaint needs a stitcher from Crop For Inpaint, Load Image + Pad or a Crop + Rotate + Pad node.",
+   "text": "Transform 的源文件里没有可解码的帧。",
    "sites": [
-    "ausboss/nodes/_inpaint_crop_helpers.py:674",
-    "ausboss/nodes/_inpaint_crop_helpers.py:1059"
+    "ausboss/nodes/_transform_engine.py:402",
+    "ausboss/nodes/_transform_engine.py:477"
    ],
    "kind": "raise"
   },
   {
-   "text": "The selected file does not contain a video stream.",
+   "text": "force_rate 必须是有限值，且在 0 到 1000 fps 之间。",
    "sites": [
-    "ausboss/nodes/_media_helpers.py:336",
-    "ausboss/nodes/_media_helpers.py:360"
+    "ausboss/nodes/_video_load_helpers.py:206",
+    "ausboss/nodes/_video_load_helpers.py:281"
    ],
    "kind": "raise"
   },
   {
-   "text": "This LoRA already has a preview picture.",
+   "text": "请求体必须是 JSON 对象。",
    "sites": [
-    "ausboss/nodes/_lora_helpers.py:754",
-    "ausboss/nodes/_lora_helpers.py:777"
+    "ausboss/nodes/_lora_helpers.py:1085",
+    "ausboss/nodes/_lora_helpers.py:1111"
    ],
    "kind": "raise"
   },
   {
-   "text": "Transform: source contained no decodable frames.",
+   "text": "这个 LoRA 已经有预览图。",
    "sites": [
-    "ausboss/nodes/_transform_engine.py:401",
-    "ausboss/nodes/_transform_engine.py:479"
+    "ausboss/nodes/_lora_helpers.py:982",
+    "ausboss/nodes/_lora_helpers.py:1005"
    ],
    "kind": "raise"
   },
   {
-   "text": "force_rate must be finite and between 0 and 1000 fps.",
+   "text": "选中的文件里没有视频流。",
    "sites": [
-    "ausboss/nodes/_video_load_helpers.py:158",
-    "ausboss/nodes/_video_load_helpers.py:233"
+    "ausboss/nodes/_media_helpers.py:341",
+    "ausboss/nodes/_media_helpers.py:365"
    ],
    "kind": "raise"
   },
   {
-   "text": "Align Image expected a BHWC IMAGE batch.",
+   "text": "Align Image 需要 BHWC 格式的 IMAGE 批次。",
    "sites": [
     "ausboss/nodes/_align_helpers.py:144"
    ],
    "kind": "raise"
   },
   {
-   "text": "An element on the bboxes input has a 'bbox' that is not four numbers. It needs [ymin, xmin, ymax, xmax] on a 0 to 1000 grid.",
+   "text": "Civitai 返回的数据太大。",
    "sites": [
-    "ausboss/nodes/_layout_boxes_helpers.py:274"
+    "ausboss/nodes/_lora_helpers.py:951"
    ],
    "kind": "raise"
   },
   {
-   "text": "An element on the bboxes input has no usable 'bbox'. It needs four numbers: [ymin, xmin, ymax, xmax] on a 0 to 1000 grid.",
+   "text": "Civitai 返回的数据必须是 JSON 对象。",
    "sites": [
-    "ausboss/nodes/_layout_boxes_helpers.py:267"
+    "ausboss/nodes/_lora_helpers.py:949"
    ],
    "kind": "raise"
   },
   {
-   "text": "Choose a video file with a supported extension and a plain filename.",
+   "text": "Color Match 需要 BHW 格式的 MASK。",
    "sites": [
-    "ausboss/nodes/_media_upload.py:17"
+    "ausboss/nodes/_color_helpers.py:425"
    ],
    "kind": "raise"
   },
   {
-   "text": "Civitai response is too large.",
+   "text": "Color Match 需要 BHWC 格式的 IMAGE 批次。",
    "sites": [
-    "ausboss/nodes/_lora_helpers.py:723"
+    "ausboss/nodes/_color_helpers.py:408"
    ],
    "kind": "raise"
   },
   {
-   "text": "Civitai response must be a JSON object.",
+   "text": "Color Match 需要 BHWC 格式的参考 IMAGE。",
    "sites": [
-    "ausboss/nodes/_lora_helpers.py:721"
+    "ausboss/nodes/_color_helpers.py:410"
    ],
    "kind": "raise"
   },
   {
-   "text": "Color Match expected a BHW MASK.",
+   "text": "Color Match 需要接入参考图，或者把 reference_mode 设为 first_frame，用批次自身的第一帧作为参考。",
    "sites": [
-    "ausboss/nodes/_color_helpers.py:341"
+    "ausboss/nodes/node_color_match.py:149"
    ],
    "kind": "raise"
   },
   {
-   "text": "Color Match expected a BHWC IMAGE batch.",
+   "text": "Edit Lock Restore 的 edit_lock 需要接 Edit Lock 的输出。",
    "sites": [
-    "ausboss/nodes/_color_helpers.py:318"
+    "ausboss/nodes/node_edit_lock.py:212"
    ],
    "kind": "raise"
   },
   {
-   "text": "Color Match expected a BHWC reference IMAGE.",
+   "text": "Edit Lock Restore 的 image 必须是 IMAGE 批次。",
    "sites": [
-    "ausboss/nodes/_color_helpers.py:320"
+    "ausboss/nodes/node_edit_lock.py:210"
    ],
    "kind": "raise"
   },
   {
-   "text": "Color Match needs a reference image connected, or reference_mode: first_frame to match against the batch's own first frame.",
+   "text": "Edit Lock 的 image 必须是 IMAGE 批次。",
    "sites": [
-    "ausboss/nodes/node_color_match.py:143"
+    "ausboss/nodes/node_edit_lock.py:123"
    ],
    "kind": "raise"
   },
   {
-   "text": "ComfyUI's temp folder is not there",
+   "text": "Film Grain：要抄颗粒的那张图太小，读不出颗粒；每边至少要 64 px。",
    "sites": [
-    "ausboss/nodes/node_mask_by_touch.py:1117"
+    "ausboss/nodes/_grain_match_helpers.py:183"
    ],
    "kind": "raise"
   },
   {
-   "text": "Edit Lock Restore: edit_lock needs the output of Edit Lock.",
+   "text": "Frame Interpolate 收到的帧里有非有限数值。",
    "sites": [
-    "ausboss/nodes/node_edit_lock.py:196"
+    "ausboss/nodes/_interpolate_helpers.py:460"
    ],
    "kind": "raise"
   },
   {
-   "text": "Edit Lock Restore: image must be an IMAGE batch.",
+   "text": "Frame Interpolate 的光流方法需要 torchvision，当前 Python 环境里没有，请把方法切换为 'blend'，或安装与 torch 版本匹配的 torchvision。",
    "sites": [
-    "ausboss/nodes/node_edit_lock.py:194"
+    "ausboss/nodes/_interpolate_helpers.py:329"
    ],
    "kind": "raise"
   },
   {
-   "text": "Edit Lock: image must be an IMAGE batch.",
+   "text": "Frame Interpolate 需要 BHWC 格式的帧。",
    "sites": [
-    "ausboss/nodes/node_edit_lock.py:122"
+    "ausboss/nodes/_interpolate_helpers.py:454"
    ],
    "kind": "raise"
   },
   {
-   "text": "Fixed frames must be between 0 and 100000.",
+   "text": "Frame Interpolate 需要 RGB 帧。",
    "sites": [
-    "ausboss/nodes/node_video_crop_rotate_pad_clip.py:301"
+    "ausboss/nodes/_interpolate_helpers.py:458"
    ],
    "kind": "raise"
   },
   {
-   "text": "Fixed frames requires a known source frame rate and duration.",
-   "sites": [
-    "ausboss/nodes/_video_load_helpers.py:155"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "Frame Interpolate expected frames in BHWC format.",
-   "sites": [
-    "ausboss/nodes/_interpolate_helpers.py:353"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "Frame Interpolate received non-finite frame values.",
-   "sites": [
-    "ausboss/nodes/_interpolate_helpers.py:359"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "Frame Interpolate requires RGB frames.",
-   "sites": [
-    "ausboss/nodes/_interpolate_helpers.py:357"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "Frame Interpolate's optical flow method needs torchvision, which is not available in this Python environment. Switch the method to 'blend', or install torchvision matching your torch build.",
-   "sites": [
-    "ausboss/nodes/_interpolate_helpers.py:220"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "Frame bounds require a known source frame rate.",
-   "sites": [
-    "ausboss/nodes/_video_load_helpers.py:137"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "Image Compare: a stroke must be an object.",
-   "sites": [
-    "ausboss/nodes/_compare_helpers.py:109"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "Image Compare: a stroke needs a path of x, y pairs.",
-   "sites": [
-    "ausboss/nodes/_compare_helpers.py:112"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "Image Compare: the previews are not in ComfyUI's temp folder. Run the workflow again.",
-   "sites": [
-    "ausboss/nodes/_compare_helpers.py:276"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "Image Compare: the strokes must be a list.",
-   "sites": [
-    "ausboss/nodes/_compare_helpers.py:102"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "Image Compare: the top picture is A or B.",
+   "text": "Image Compare 的上层图片只能是 A 或 B。",
    "sites": [
     "ausboss/nodes/_compare_helpers.py:346"
    ],
    "kind": "raise"
   },
   {
-   "text": "Image Folder needs ComfyUI's folders.",
+   "text": "Image Compare 的每条笔画必须是对象。",
    "sites": [
-    "ausboss/nodes/node_image_folder.py:47"
+    "ausboss/nodes/_compare_helpers.py:109"
    ],
    "kind": "raise"
   },
   {
-   "text": "Image Resize cannot resample to a zero-sized output.",
+   "text": "Image Compare 的每条笔画需要由 x、y 坐标对组成的路径。",
+   "sites": [
+    "ausboss/nodes/_compare_helpers.py:112"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "Image Compare 的笔画必须是列表。",
+   "sites": [
+    "ausboss/nodes/_compare_helpers.py:102"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "Image Compare 的预览图不在 ComfyUI 的临时目录里，请重新运行工作流。",
+   "sites": [
+    "ausboss/nodes/_compare_helpers.py:276"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "Image Folder 需要 ComfyUI 的目录配置。",
+   "sites": [
+    "ausboss/nodes/node_image_folder.py:50"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "Image Resize 不能重采样出零尺寸的输出。",
    "sites": [
     "ausboss/nodes/_resize_helpers.py:233"
    ],
    "kind": "raise"
   },
   {
-   "text": "Image Resize expected a BHW MASK.",
-   "sites": [
-    "ausboss/nodes/_resize_helpers.py:304"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "Image Resize expected a BHWC IMAGE batch.",
-   "sites": [
-    "ausboss/nodes/_resize_helpers.py:275"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "Image Resize expected a BHWC batch to resample.",
-   "sites": [
-    "ausboss/nodes/_resize_helpers.py:226"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "Image Resize needs a source larger than 0x0.",
-   "sites": [
-    "ausboss/nodes/_resize_helpers.py:73"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "Image Resize needs source and target sizes above zero.",
+   "text": "Image Resize 的源尺寸和目标尺寸都必须大于 0。",
    "sites": [
     "ausboss/nodes/_resize_helpers.py:141"
    ],
    "kind": "raise"
   },
   {
-   "text": "Image Size expected a BHWC IMAGE batch.",
+   "text": "Image Resize 的源尺寸必须大于 0x0。",
+   "sites": [
+    "ausboss/nodes/_resize_helpers.py:73"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "Image Resize 需要 BHW 格式的 MASK。",
+   "sites": [
+    "ausboss/nodes/_resize_helpers.py:304"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "Image Resize 需要 BHWC 格式的 IMAGE 批次。",
+   "sites": [
+    "ausboss/nodes/_resize_helpers.py:275"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "Image Resize 需要 BHWC 格式的批次才能重采样。",
+   "sites": [
+    "ausboss/nodes/_resize_helpers.py:226"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "Image Size 需要 BHWC 格式的 IMAGE 批次。",
    "sites": [
     "ausboss/nodes/node_image_size.py:51"
    ],
    "kind": "raise"
   },
   {
-   "text": "Image source contains frames with inconsistent dimensions.",
+   "text": "Krea 2 参考遮罩需要 HW 或 BHW 格式的 MASK。",
    "sites": [
-    "ausboss/nodes/_media_helpers.py:293"
+    "ausboss/nodes/_krea2_helpers.py:103"
    ],
    "kind": "raise"
   },
   {
-   "text": "Invalid workflow resolutions. Edit the list in Latent Size settings.",
+   "text": "Krea 2 参考遮罩需要 MASK 张量。",
    "sites": [
-    "ausboss/nodes/node_resolution.py:65"
+    "ausboss/nodes/_krea2_helpers.py:95"
    ],
    "kind": "raise"
   },
   {
-   "text": "Krea 2 reference mask expected a MASK tensor.",
+   "text": "LaMa Inpaint 收到的图像数值不是有限值。",
    "sites": [
-    "ausboss/nodes/_krea2_helpers.py:93"
+    "ausboss/nodes/_lama_helpers.py:111"
    ],
    "kind": "raise"
   },
   {
-   "text": "Krea 2 reference mask expected an HW or BHW MASK.",
+   "text": "LaMa Inpaint 收到的遮罩数值不是有限值。",
    "sites": [
-    "ausboss/nodes/_krea2_helpers.py:101"
+    "ausboss/nodes/_lama_helpers.py:126"
    ],
    "kind": "raise"
   },
   {
-   "text": "LaMa Inpaint expected images in BHWC format.",
+   "text": "LaMa Inpaint 至少需要一张 RGB 图像。",
    "sites": [
-    "ausboss/nodes/_lama_helpers.py:119"
+    "ausboss/nodes/_lama_helpers.py:109"
    ],
    "kind": "raise"
   },
   {
-   "text": "LaMa Inpaint expected masks in BHW format.",
+   "text": "LaMa Inpaint 需要 BHW 格式的遮罩。",
    "sites": [
-    "ausboss/nodes/_lama_helpers.py:132"
+    "ausboss/nodes/_lama_helpers.py:120"
    ],
    "kind": "raise"
   },
   {
-   "text": "LaMa Inpaint needs one mask for the whole image batch or one mask per image.",
+   "text": "LaMa Inpaint 需要 BHWC 格式的图像。",
    "sites": [
-    "ausboss/nodes/_lama_helpers.py:135"
+    "ausboss/nodes/_lama_helpers.py:107"
    ],
    "kind": "raise"
   },
   {
-   "text": "LaMa Inpaint received non-finite image values.",
+   "text": "LaMa Inpaint 需要整批图像共用一张遮罩，或每张图像各一张遮罩。",
    "sites": [
     "ausboss/nodes/_lama_helpers.py:123"
    ],
    "kind": "raise"
   },
   {
-   "text": "LaMa Inpaint received non-finite mask values.",
-   "sites": [
-    "ausboss/nodes/_lama_helpers.py:139"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "LaMa Inpaint requires at least one RGB image.",
-   "sites": [
-    "ausboss/nodes/_lama_helpers.py:121"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "Latent Size needs ComfyUI and PyTorch to make a latent.",
+   "text": "Latent Size 需要 ComfyUI 和 PyTorch 才能生成 Latent。",
    "sites": [
     "ausboss/nodes/node_resolution.py:86"
    ],
    "kind": "raise"
   },
   {
-   "text": "Layout Boxes could not read its boxes: the saved layout is not valid JSON. Press Clear on the node and draw the boxes again.",
+   "text": "Layout Boxes 读不出保存的框：保存的布局不是合法 JSON。在节点上点击 Clear，然后重新绘制框。",
    "sites": [
     "ausboss/nodes/_layout_boxes_helpers.py:187"
    ],
    "kind": "raise"
   },
   {
-   "text": "Layout Boxes could not read its boxes: the saved layout should be {\"v\": 1, \"boxes\": [...]}. Press Clear on the node and draw the boxes again.",
+   "text": "Layout Boxes 读不出保存的框：保存的布局应为 {\"v\": 1, \"boxes\": [...]}。在节点上点击 Clear，然后重新绘制框。",
    "sites": [
-    "ausboss/nodes/_layout_boxes_helpers.py:194"
+    "ausboss/nodes/_layout_boxes_helpers.py:193"
    ],
    "kind": "raise"
   },
   {
-   "text": "LoRA stack must be a JSON list of rows.",
+   "text": "LoRA 堆栈必须是 JSON 行列表。",
    "sites": [
-    "ausboss/nodes/_lora_helpers.py:49"
+    "ausboss/nodes/_lora_helpers.py:52"
    ],
    "kind": "raise"
   },
   {
-   "text": "Load Image + Pad: source_image must be a BHWC IMAGE batch.",
+   "text": "Load Image + Pad：source_image 必须是 BHWC 的 IMAGE 批次。",
    "sites": [
     "ausboss/nodes/node_load_image_pad.py:58"
    ],
    "kind": "raise"
   },
   {
-   "text": "Mask Refine expected a BHW MASK.",
+   "text": "Load Image 需要一张大于 0x0 的图。",
+   "sites": [
+    "ausboss/nodes/_load_image_helpers.py:123"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "Mask Refine 需要 BHW 的 MASK。",
    "sites": [
     "ausboss/nodes/_mask_helpers.py:57"
    ],
    "kind": "raise"
   },
   {
-   "text": "Mask Refine expected guide_image as a BHWC RGB IMAGE batch.",
+   "text": "Mask Refine 需要 BHWC 的 RGB IMAGE 批次作为 guide_image。",
    "sites": [
-    "ausboss/nodes/_mask_helpers.py:294"
+    "ausboss/nodes/_mask_helpers.py:356"
    ],
    "kind": "raise"
   },
   {
-   "text": "Mask Refine needs one guide frame for the whole mask batch or one per mask.",
+   "text": "Mask Refine 需要整批遮罩共用一帧引导帧，或每张遮罩各一帧。",
    "sites": [
-    "ausboss/nodes/_mask_helpers.py:302"
+    "ausboss/nodes/_mask_helpers.py:361"
    ],
    "kind": "raise"
   },
   {
-   "text": "Mask by Name expected the detector's masks as one N x H x W stack.",
+   "text": "Mask by Name 需要检测器给出的遮罩是单个 N x H x W 堆叠。",
    "sites": [
     "ausboss/nodes/_mask_by_name_helpers.py:83"
    ],
    "kind": "raise"
   },
   {
-   "text": "Math Expression cannot raise a negative number to a fractional power.",
+   "text": "Math Expression 不允许下标访问。",
+   "sites": [
+    "ausboss/nodes/_math_helpers.py:129"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "Math Expression 不允许属性访问。",
+   "sites": [
+    "ausboss/nodes/_math_helpers.py:127"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "Math Expression 不支持负数取分数次幂。",
    "sites": [
     "ausboss/nodes/_math_helpers.py:35"
    ],
    "kind": "raise"
   },
   {
-   "text": "Math Expression divided by zero.",
-   "sites": [
-    "ausboss/nodes/_math_helpers.py:166"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "Math Expression does not allow attribute access.",
-   "sites": [
-    "ausboss/nodes/_math_helpers.py:130"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "Math Expression does not allow subscripts.",
-   "sites": [
-    "ausboss/nodes/_math_helpers.py:132"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "Math Expression expected the expression as text.",
+   "text": "Math Expression 收到空表达式。",
    "sites": [
     "ausboss/nodes/_math_helpers.py:144"
    ],
    "kind": "raise"
   },
   {
-   "text": "Math Expression produced a non-finite number (inf or nan).",
+   "text": "Math Expression 算出了非有限数值（inf 或 nan）。",
    "sites": [
-    "ausboss/nodes/_math_helpers.py:170"
+    "ausboss/nodes/_math_helpers.py:164"
    ],
    "kind": "raise"
   },
   {
-   "text": "Math Expression produced a number too large to represent.",
+   "text": "Math Expression 算出的数值过大，表示不了。",
    "sites": [
-    "ausboss/nodes/_math_helpers.py:168"
+    "ausboss/nodes/_math_helpers.py:162"
    ],
    "kind": "raise"
   },
   {
-   "text": "Math Expression received an empty expression.",
+   "text": "Math Expression 除以了零。",
    "sites": [
-    "ausboss/nodes/_math_helpers.py:147"
+    "ausboss/nodes/_math_helpers.py:160"
    ],
    "kind": "raise"
   },
   {
-   "text": "Network source paths are not allowed.",
+   "text": "Math Expression 需要以文本形式给出表达式。",
    "sites": [
-    "ausboss/nodes/_media_helpers.py:178"
+    "ausboss/nodes/_math_helpers.py:141"
    ],
    "kind": "raise"
   },
   {
-   "text": "No picture was sent.",
-   "sites": [
-    "ausboss/nodes/_lora_helpers.py:749"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "Padding expected a BHWC IMAGE batch.",
+   "text": "Padding 需要 BHWC 的 IMAGE 批次。",
    "sites": [
     "ausboss/nodes/_pad_helpers.py:45"
    ],
    "kind": "raise"
   },
   {
-   "text": "Pick a video from the node's Outputs list first.",
+   "text": "Photo Camera：用它自带的裁剪框（%s）",
    "sites": [
-    "ausboss/nodes/_media_helpers.py:223"
+    "ausboss/nodes/node_photo_camera.py:28"
+   ],
+   "kind": "log"
+  },
+  {
+   "text": "Realign to Source：edited 和 source 必须是 IMAGE 批次。",
+   "sites": [
+    "ausboss/nodes/node_realign_to_source.py:159"
    ],
    "kind": "raise"
   },
   {
-   "text": "Realign to Source: edited and source must be IMAGE batches.",
+   "text": "Realign to Source：empty_fill 为 'source' 时需要源图像。",
    "sites": [
-    "ausboss/nodes/node_realign_to_source.py:160"
+    "ausboss/nodes/_realign_helpers.py:544"
    ],
    "kind": "raise"
   },
   {
-   "text": "Realign to Source: empty_fill 'source' needs the source image.",
-   "sites": [
-    "ausboss/nodes/_realign_helpers.py:545"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "Realign to Source: the stitcher input needs a stitcher from Load Image + Pad.",
+   "text": "Realign to Source：stitcher 输入需要来自 Load Image + Pad 的拼接器。",
    "sites": [
     "ausboss/nodes/node_realign_to_source.py:33"
    ],
    "kind": "raise"
   },
   {
-   "text": "Realign to Source: the stitcher's canvas is not an IMAGE batch.",
+   "text": "Realign to Source：拼接器的画布不是 IMAGE 批次。",
    "sites": [
-    "ausboss/nodes/node_realign_to_source.py:42"
+    "ausboss/nodes/node_realign_to_source.py:41"
    ],
    "kind": "raise"
   },
   {
-   "text": "Realign to Source: this stitcher does not say where the picture sits on its canvas; use the one from Load Image + Pad or Image Crop + Rotate + Pad.",
+   "text": "Realign to Source：该拼接器没有说明图片在画布上的位置，请改用 Load Image + Pad 或 Image Crop + Rotate + Pad 提供的拼接器。",
    "sites": [
     "ausboss/nodes/node_realign_to_source.py:37"
    ],
    "kind": "raise"
   },
   {
-   "text": "Remove \"keep the clip's clothes\" or the looks like line. This appearance hint replaces the whole look.",
+   "text": "Save Image 运行时需要 ComfyUI 的 folder_paths。",
    "sites": [
-    "ausboss/nodes/_h3_prompt_helpers.py:335"
+    "ausboss/nodes/node_save_image.py:380"
    ],
    "kind": "raise"
   },
   {
-   "text": "Save Image requires ComfyUI's folder_paths at runtime.",
+   "text": "Save Image：JPEG XL 需要可选的 pillow-jxl-plugin（把 pillow-jxl-plugin 包加入 ComfyUI 的 python）。",
    "sites": [
-    "ausboss/nodes/node_save_image.py:350"
+    "ausboss/nodes/_image_save_helpers.py:364"
    ],
    "kind": "raise"
   },
   {
-   "text": "Save Image: JPEG XL needs the optional pillow-jxl-plugin (add the pillow-jxl-plugin package to ComfyUI's python).",
-   "sites": [
-    "ausboss/nodes/_image_save_helpers.py:317"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "Save Image: that is not a run it is holding.",
-   "sites": [
-    "ausboss/nodes/_image_hold_helpers.py:120"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "Save Image: that picture is not in this run.",
-   "sites": [
-    "ausboss/nodes/_image_hold_helpers.py:135"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "Save Image: the file already exists and on_existing is 'error'.",
+   "text": "Save Image：文件已存在，且 on_existing 为 'error'。",
    "sites": [
     "ausboss/nodes/_image_save_helpers.py:259"
    ],
    "kind": "raise"
   },
   {
-   "text": "Save Image: the linked filename is empty. Feed it a name or unlink it to compose the name here.",
+   "text": "Save Image：这不是它持有的运行。",
    "sites": [
-    "ausboss/nodes/node_save_image.py:372"
+    "ausboss/nodes/_image_hold_helpers.py:151"
    ],
    "kind": "raise"
   },
   {
-   "text": "Save Video expected a BHWC IMAGE batch.",
+   "text": "Save Image：这不是它握着的那张图。",
    "sites": [
-    "ausboss/nodes/_video_save_helpers.py:300"
+    "ausboss/nodes/_image_hold_helpers.py:108"
    ],
    "kind": "raise"
   },
   {
-   "text": "Save Video needs an fps greater than zero.",
+   "text": "Save Image：这张图片不在此次运行里。",
    "sites": [
-    "ausboss/nodes/_video_save_helpers.py:122"
+    "ausboss/nodes/_image_hold_helpers.py:168"
    ],
    "kind": "raise"
   },
   {
-   "text": "Save Video requires ComfyUI's folder_paths at runtime.",
+   "text": "Save Image：那张图不在这次运行里。",
+   "sites": [
+    "ausboss/nodes/_image_hold_helpers.py:164"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "Save Image：链接的文件名为空。给它一个名字，或断开链接后在这里组合文件名。",
+   "sites": [
+    "ausboss/nodes/node_save_image.py:408"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "Save Video 的 video 输入需要 ComfyUI 核心的 VIDEO 对象。",
+   "sites": [
+    "ausboss/nodes/_video_save_helpers.py:161"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "Save Video 运行时需要 ComfyUI 的 folder_paths。",
    "sites": [
     "ausboss/nodes/node_save_video.py:208"
    ],
    "kind": "raise"
   },
   {
-   "text": "Save Video's video input expects a ComfyUI core VIDEO object.",
+   "text": "Save Video 需要 BHWC 的 IMAGE 批次。",
    "sites": [
-    "ausboss/nodes/_video_save_helpers.py:160"
+    "ausboss/nodes/_video_save_helpers.py:304"
    ],
    "kind": "raise"
   },
   {
-   "text": "Save Video: connect either a frames batch or a video to encode.",
+   "text": "Save Video 需要大于零的 fps。",
+   "sites": [
+    "ausboss/nodes/_video_save_helpers.py:123"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "Save Video：接入帧批次或一个视频来编码。",
    "sites": [
     "ausboss/nodes/node_save_video.py:228"
    ],
    "kind": "raise"
   },
   {
-   "text": "Save Video: the connected video carries no frames.",
+   "text": "Save Video：接入的视频不含帧。",
    "sites": [
-    "ausboss/nodes/_video_save_helpers.py:164"
+    "ausboss/nodes/_video_save_helpers.py:165"
    ],
    "kind": "raise"
   },
   {
-   "text": "Save destination must stay inside ComfyUI's output folder.",
+   "text": "Select Every Nth 需要 nth 至少为 1。",
    "sites": [
-    "ausboss/nodes/_image_save_helpers.py:133"
+    "ausboss/nodes/_batch_helpers.py:47"
    ],
    "kind": "raise"
   },
   {
-   "text": "Select Every Nth needs an nth of at least 1.",
+   "text": "Select Every Nth 需要 offset 为 0 或更大。",
    "sites": [
-    "ausboss/nodes/_batch_helpers.py:51"
+    "ausboss/nodes/_batch_helpers.py:49"
    ],
    "kind": "raise"
   },
   {
-   "text": "Select Every Nth needs an offset of 0 or more.",
-   "sites": [
-    "ausboss/nodes/_batch_helpers.py:53"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "Select Frame expected a BHWC IMAGE batch.",
-   "sites": [
-    "ausboss/nodes/_batch_helpers.py:25"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "Select Frame received an empty IMAGE batch.",
+   "text": "Select Frame 收到空的 IMAGE 批次。",
    "sites": [
     "ausboss/nodes/_batch_helpers.py:28"
    ],
    "kind": "raise"
   },
   {
-   "text": "Select or upload a source file first.",
+   "text": "Select Frame 需要 BHWC 的 IMAGE 批次。",
    "sites": [
-    "ausboss/nodes/_media_helpers.py:176"
+    "ausboss/nodes/_batch_helpers.py:25"
    ],
    "kind": "raise"
   },
   {
-   "text": "SimpleWatermarkRemover compatibility supports only LAMA.",
+   "text": "SimpleWatermarkRemover 兼容模式只支持 LAMA。",
    "sites": [
     "ausboss/nodes/node_lama_inpaint.py:138"
    ],
    "kind": "raise"
   },
   {
-   "text": "Source files are read only inside ComfyUI's input, output and temp folders.",
-   "sites": [
-    "ausboss/nodes/_media_helpers.py:180"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "Text Lines has no lines to run. Type at least one line, or check the node that writes its text.",
+   "text": "Text Lines 没有可运行的文本行，请至少输入一行，或检查写入文本的节点。",
    "sites": [
     "ausboss/nodes/node_text_lines.py:88"
    ],
    "kind": "raise"
   },
   {
-   "text": "That Civitai answer has no model information.",
-   "sites": [
-    "ausboss/nodes/_lora_helpers.py:729"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "That Civitai answer is for a different file.",
-   "sites": [
-    "ausboss/nodes/_lora_helpers.py:726"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "That is not a picture.",
-   "sites": [
-    "ausboss/nodes/_lora_helpers.py:771"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "The bboxes input needs a box (x, y, width, height) or a prompt element (with a 'bbox').",
-   "sites": [
-    "ausboss/nodes/_layout_boxes_helpers.py:317"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "The bboxes input needs boxes (x, y, width, height) or prompt elements (with a 'bbox').",
-   "sites": [
-    "ausboss/nodes/_layout_boxes_helpers.py:335"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "The requested video frame could not be decoded.",
-   "sites": [
-    "ausboss/nodes/_media_helpers.py:441"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "The selected LaMa model did not return a BCHW RGB image batch.",
-   "sites": [
-    "ausboss/nodes/_lama_helpers.py:201"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "The selected LaMa model returned an unsupported output.",
-   "sites": [
-    "ausboss/nodes/_lama_helpers.py:166"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "The selected image contains no decodable frames.",
-   "sites": [
-    "ausboss/nodes/_media_helpers.py:298"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "The source did not decode enough frames for Fixed frames. Reduce the requested length.",
-   "sites": [
-    "ausboss/nodes/node_video_crop_rotate_pad_clip.py:319"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "The uploaded file does not contain a video stream.",
-   "sites": [
-    "ausboss/nodes/_media_upload.py:36"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "These layers are too large for a PSD file.",
-   "sites": [
-    "ausboss/nodes/_psd_helpers.py:128"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "Tiled Upscale Stitch needs the stitcher from Tiled Upscale 🆎.",
+   "text": "Tiled Upscale Stitch 需要 Tiled Upscale 🆎 提供的拼接器。",
    "sites": [
     "ausboss/nodes/node_tiled_upscale.py:349"
    ],
    "kind": "raise"
   },
   {
-   "text": "Tiled Upscale needs a picture larger than 0x0.",
+   "text": "Tiled Upscale 需要分块尺寸大于 0 megapixels。",
    "sites": [
-    "ausboss/nodes/_tile_helpers.py:118"
+    "ausboss/nodes/_tile_helpers.py:120"
    ],
    "kind": "raise"
   },
   {
-   "text": "Tiled Upscale needs a tile size above 0 megapixels.",
+   "text": "Tiled Upscale 需要大于 0x0 的图片。",
    "sites": [
-    "ausboss/nodes/_tile_helpers.py:123"
+    "ausboss/nodes/_tile_helpers.py:115"
    ],
    "kind": "raise"
   },
   {
-   "text": "Too many uploads share this filename; rename the video and retry.",
+   "text": "Torchvision 未提供 RAFT 权重的下载地址。",
    "sites": [
-    "ausboss/nodes/_media_upload.py:30"
+    "ausboss/nodes/_interpolate_helpers.py:303"
    ],
    "kind": "raise"
   },
   {
-   "text": "Torchvision did not publish a RAFT checkpoint URL.",
-   "sites": [
-    "ausboss/nodes/_interpolate_helpers.py:191"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "Transform: crop aspect ratio values must be positive.",
-   "sites": [
-    "ausboss/nodes/_transform_engine.py:123"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "Transform: input 'crop_aspect_ratio' expected free, source, or W:H.",
-   "sites": [
-    "ausboss/nodes/_transform_engine.py:120"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "Transform: input 'source_mask' expected BHW matching the image batch.",
-   "sites": [
-    "ausboss/nodes/_transform_engine.py:426"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "Transform: requested crop and padding exceed the 65536-pixel output limit.",
-   "sites": [
-    "ausboss/nodes/_transform_engine.py:240"
-   ],
-   "kind": "raise"
-  },
-  {
-   "text": "Transform: source image must contain at least one pixel.",
+   "text": "Transform：源图片至少要有一个像素。",
    "sites": [
     "ausboss/nodes/_transform_engine.py:131"
    ],
    "kind": "raise"
   },
   {
-   "text": "Upload a video in the image form field.",
+   "text": "Transform：裁剪宽高比必须是正数。",
    "sites": [
-    "ausboss/nodes/_media_upload.py:43"
+    "ausboss/nodes/_transform_engine.py:123"
    ],
    "kind": "raise"
   },
   {
-   "text": "Video seek mode must be 'frame index' or 'time seconds'.",
+   "text": "Transform：请求的裁剪与扩边超出 65536 像素的输出上限。",
    "sites": [
-    "ausboss/nodes/_media_helpers.py:608"
+    "ausboss/nodes/_transform_engine.py:240"
    ],
    "kind": "raise"
   },
   {
-   "text": "Video source mode must be 'input folder' or 'local path'.",
+   "text": "Transform：输入 `crop_aspect_ratio` 只能取 free、source 或 W:H。",
    "sites": [
-    "ausboss/nodes/_media_helpers.py:196"
+    "ausboss/nodes/_transform_engine.py:120"
    ],
    "kind": "raise"
   },
   {
-   "text": "[AusBoss] Frame Interpolate could not load %s: %s",
+   "text": "Transform：输入 `source_mask` 必须是尺寸与图像批次一致的 BHW。",
    "sites": [
-    "ausboss/nodes/_interpolate_helpers.py:243"
+    "ausboss/nodes/_transform_engine.py:424"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "[AusBoss] Frame Interpolate 加载 %s 失败：%s",
+   "sites": [
+    "ausboss/nodes/_interpolate_helpers.py:349"
    ],
    "kind": "log"
   },
   {
-   "text": "[AusBoss] Frame Interpolate expects the RAFT-small checkpoint at %s",
+   "text": "[AusBoss] Frame Interpolate 需要位于 %s 的 RAFT-small 权重文件",
    "sites": [
-    "ausboss/nodes/_interpolate_helpers.py:229"
+    "ausboss/nodes/_interpolate_helpers.py:336"
    ],
    "kind": "log"
   },
   {
-   "text": "[AusBoss] Image Compare: Align did not work.",
-   "sites": [
-    "ausboss/nodes/node_compare.py:116"
-   ],
-   "kind": "log"
-  },
-  {
-   "text": "[AusBoss] Image Compare: Align left B as it is: %s",
+   "text": "[AusBoss] Image Compare：对齐失败，B 保持原样：%s",
    "sites": [
     "ausboss/nodes/_compare_helpers.py:262"
    ],
    "kind": "log"
   },
   {
-   "text": "[AusBoss] Image Compare: the mix could not be saved.",
+   "text": "[AusBoss] Image Compare：对齐未生效。",
+   "sites": [
+    "ausboss/nodes/node_compare.py:116"
+   ],
+   "kind": "log"
+  },
+  {
+   "text": "[AusBoss] Image Compare：混合图保存失败。",
    "sites": [
     "ausboss/nodes/node_compare.py:88"
    ],
    "kind": "log"
   },
   {
-   "text": "[AusBoss] LaMa Inpaint refused %s, SHA-256 %s",
+   "text": "[AusBoss] Krea 2 Encode: reference_curve is wired, but no reference reaches the model (wire a VAE and a reference picture).",
    "sites": [
-    "ausboss/nodes/_lama_helpers.py:86"
+    "ausboss/nodes/node_krea2_encode.py:211"
    ],
    "kind": "log"
   },
   {
-   "text": "[AusBoss] Load Video: this ComfyUI core cannot trim VIDEO objects; the video output is None.",
+   "text": "[AusBoss] LaMa Inpaint 拒绝了 %s，SHA-256 %s",
    "sites": [
-    "ausboss/nodes/_video_load_helpers.py:371"
+    "ausboss/nodes/_lama_helpers.py:79"
    ],
    "kind": "log"
   },
   {
-   "text": "[AusBoss] Mask by Name: SAM 3 unloaded from VRAM.",
+   "text": "[AusBoss] LoRA Loader: a strength curve is wired, but no enabled row follows it. Click a row's curve mark to make it follow.",
    "sites": [
-    "ausboss/nodes/node_mask_by_name.py:261"
+    "ausboss/nodes/node_lora_loader.py:143"
    ],
    "kind": "log"
   },
   {
-   "text": "[AusBoss] Mask by Touch: SAM 3 unloaded from VRAM.",
+   "text": "[AusBoss] Load Video：当前 ComfyUI 内核不能裁剪 VIDEO 对象，视频输出为 None。",
    "sites": [
-    "ausboss/nodes/node_mask_by_touch.py:1237"
+    "ausboss/nodes/_video_load_helpers.py:416"
    ],
    "kind": "log"
   },
   {
-   "text": "folder_paths is unavailable outside ComfyUI.",
+   "text": "[AusBoss] Mask by Name：SAM 3 已从显存卸载。",
    "sites": [
-    "ausboss/nodes/_lora_helpers.py:138"
+    "ausboss/nodes/node_mask_by_name.py:262"
+   ],
+   "kind": "log"
+  },
+  {
+   "text": "[AusBoss] Mask by Touch：SAM 3 已从显存卸载。",
+   "sites": [
+    "ausboss/nodes/node_mask_by_touch.py:1238"
+   ],
+   "kind": "log"
+  },
+  {
+   "text": "[AusBoss] 保留细节：detail_from 被缩放成了这张图的尺寸。",
+   "sites": [
+    "ausboss/nodes/node_keep_detail.py:98"
+   ],
+   "kind": "log"
+  },
+  {
+   "text": "`bboxes` 输入需要一个框 (x, y, width, height) 或带 'bbox' 的提示词元素。",
+   "sites": [
+    "ausboss/nodes/_layout_boxes_helpers.py:313"
    ],
    "kind": "raise"
   },
   {
-   "text": "frame_tensor_to_pil expected one HWC RGB frame.",
+   "text": "`bboxes` 输入需要多个框 (x, y, width, height) 或带 'bbox' 的提示词元素。",
    "sites": [
-    "ausboss/nodes/_lama_helpers.py:110"
+    "ausboss/nodes/_layout_boxes_helpers.py:328"
    ],
    "kind": "raise"
   },
   {
-   "text": "no storyboard frames decoded",
+   "text": "bboxes 输入里有元素的 'bbox' 不是四个数字，需要是 0 到 1000 区间内的 [ymin, xmin, ymax, xmax]。",
    "sites": [
-    "ausboss/nodes/_media_helpers.py:708"
+    "ausboss/nodes/_layout_boxes_helpers.py:271"
    ],
    "kind": "raise"
   },
   {
-   "text": "target_hw is required for a registered reference.",
+   "text": "bboxes 输入里有元素缺少可用的 'bbox'，需要四个数字：[ymin, xmin, ymax, xmax]，取值在 0 到 1000 之间。",
    "sites": [
-    "ausboss/nodes/_krea2_core.py:67"
+    "ausboss/nodes/_layout_boxes_helpers.py:265"
    ],
    "kind": "raise"
   },
   {
-   "text": "the background-removal model's answer is not one mask the size of the picture",
+   "text": "curve 输入要一串数字（FLOATS），比如「强度曲线」的输出。",
+   "sites": [
+    "ausboss/nodes/_curve_helpers.py:142"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "curve 输入里有一个不是有限数值的值。",
+   "sites": [
+    "ausboss/nodes/_curve_helpers.py:149"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "folder_paths 在 ComfyUI 之外不可用。",
+   "sites": [
+    "ausboss/nodes/_lora_helpers.py:180"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "frame_tensor_to_pil 需要单帧 HWC RGB 数据。",
+   "sites": [
+    "ausboss/nodes/_lama_helpers.py:98"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "words 必须是列表。",
+   "sites": [
+    "ausboss/nodes/_lora_helpers.py:1116"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "保存目标必须位于 ComfyUI 的 output 文件夹内。",
+   "sites": [
+    "ausboss/nodes/_image_save_helpers.py:133"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "先在节点的 Outputs 列表里选一个视频。",
+   "sites": [
+    "ausboss/nodes/_media_helpers.py:221"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "共用此文件名的上传过多，请重命名视频后重试。",
+   "sites": [
+    "ausboss/nodes/_media_upload.py:32"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "删掉 \"keep the clip's clothes\" 或 looks like 那一行，这条外观提示会覆盖整个外观。",
+   "sites": [
+    "ausboss/nodes/_h3_prompt_helpers.py:343"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "固定帧数必须在 0 到 100000 之间。",
+   "sites": [
+    "ausboss/nodes/node_video_crop_rotate_pad_clip.py:322"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "固定帧数需要已知的源帧率和时长。",
+   "sites": [
+    "ausboss/nodes/_video_load_helpers.py:203"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "图像工具箱需要一个 BHWC 格式的 IMAGE 批次。",
+   "sites": [
+    "ausboss/nodes/_sheet_split_helpers.py:80"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "图像源里的帧尺寸不一致。",
+   "sites": [
+    "ausboss/nodes/_media_helpers.py:298"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "工作流分辨率无效，请在 Latent Size 设置里修改列表。",
+   "sites": [
+    "ausboss/nodes/node_resolution.py:65"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "已注册的参考图必须提供 target_hw。",
+   "sites": [
+    "ausboss/nodes/_krea2_core.py:69"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "帧范围需要已知的源帧率。",
+   "sites": [
+    "ausboss/nodes/_video_load_helpers.py:134"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "强度曲线：points 必须是 [位置, 数值] 形式的列表。",
+   "sites": [
+    "ausboss/nodes/_curve_helpers.py:56"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "找不到 ComfyUI 的临时目录。",
+   "sites": [
+    "ausboss/nodes/node_mask_by_touch.py:1118"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "抠图模型返回的不是与图片同尺寸的单个遮罩",
    "sites": [
     "ausboss/nodes/_fine_edge_helpers.py:218"
    ],
    "kind": "raise"
   },
   {
-   "text": "the detector's answer does not add up to one mask for each match",
+   "text": "抠图需要一个 IMAGE 批次。",
    "sites": [
-    "ausboss/nodes/node_mask_by_touch.py:539"
+    "ausboss/nodes/_cut_out_helpers.py:97"
    ],
    "kind": "raise"
   },
   {
-   "text": "the detector's answer is not one mask the size of the picture",
+   "text": "检测器返回的不是与图片同尺寸的单个遮罩",
    "sites": [
-    "ausboss/nodes/node_mask_by_touch.py:525"
+    "ausboss/nodes/node_mask_by_touch.py:526"
    ],
    "kind": "raise"
   },
   {
-   "text": "words must be a list.",
+   "text": "检测器返回的遮罩不是每个匹配项各一个",
    "sites": [
-    "ausboss/nodes/_lora_helpers.py:888"
+    "ausboss/nodes/node_mask_by_touch.py:540"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "源文件只能从 ComfyUI 的 input、output 和 temp 文件夹读取。",
+   "sites": [
+    "ausboss/nodes/_media_helpers.py:181"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "源文件解码出的帧数不足以填满 Fixed frames，请减少请求的长度。",
+   "sites": [
+    "ausboss/nodes/node_video_crop_rotate_pad_clip.py:348"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "视频来源模式只能是 'input folder' 或 'local path'。",
+   "sites": [
+    "ausboss/nodes/_media_helpers.py:194"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "视频跳转模式只能是 'frame index' 或 'time seconds'。",
+   "sites": [
+    "ausboss/nodes/_media_helpers.py:613"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "该 Civitai 响应不含模型信息。",
+   "sites": [
+    "ausboss/nodes/_lora_helpers.py:957"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "该 Civitai 响应属于另一个文件。",
+   "sites": [
+    "ausboss/nodes/_lora_helpers.py:954"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "请在 image 表单字段中上传视频。",
+   "sites": [
+    "ausboss/nodes/_media_upload.py:45"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "请选择扩展名受支持、文件名不含特殊字符的视频文件。",
+   "sites": [
+    "ausboss/nodes/_media_upload.py:19"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "这个视频太大，传不上去（上限 4 GB）。",
+   "sites": [
+    "ausboss/nodes/_media_upload.py:54"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "这些图层对 PSD 文件来说太大。",
+   "sites": [
+    "ausboss/nodes/_psd_helpers.py:128"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "选中的 LaMa 模型未返回 BCHW 格式的 RGB 图像批次。",
+   "sites": [
+    "ausboss/nodes/_lama_helpers.py:188"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "选中的 LaMa 模型返回了不支持的输出。",
+   "sites": [
+    "ausboss/nodes/_lama_helpers.py:153"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "选中的图片不含可解码的帧。",
+   "sites": [
+    "ausboss/nodes/_media_helpers.py:303"
    ],
    "kind": "raise"
   }

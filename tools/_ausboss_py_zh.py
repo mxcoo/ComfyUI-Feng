@@ -100,8 +100,22 @@ def _template(node: ast.JoinedStr) -> tuple[str, list[str]]:
             parts.append(str(value.value))
         else:
             parts.append(TOKEN.format(len(exprs)))
-            exprs.append(ast.unparse(value))
+            exprs.append(_format_expr(value))
     return "".join(parts), exprs
+
+
+def _format_expr(value: ast.FormattedValue) -> str:
+    """取 `{...}` 里那段表达式本身。
+
+    为什么要拆开：`ast.unparse(FormattedValue)` 会连着花括号一起还回来，
+    再被 `"{" + expr + "}"` 包一层就变成 `{{detail}}`，打印时丢表达式、只剩字面花括号。
+    """
+    expr = ast.unparse(value.value)
+    if value.conversion and value.conversion != -1:
+        expr += "!" + chr(value.conversion)
+    if value.format_spec is not None:
+        expr += ":" + ast.unparse(value.format_spec).strip("'\"")
+    return expr
 
 
 def _message_joined(node: ast.AST) -> ast.JoinedStr | None:
@@ -178,6 +192,9 @@ def command_apply_f() -> int:
             body = zh
             for index, expr in enumerate(row["exprs"]):
                 body = body.replace(TOKEN.format(index), "{" + expr + "}")
+            if "{{" in body or "}}" in body:
+                print(f"重建后出现双花括号，跳过：{row['file']}:{row['line']}")
+                continue
             if "\u27e6" in body or "\u27e7" in body:
                 print(f"占位符没对上，跳过：{row['file']}:{row['line']}")
                 continue

@@ -45,6 +45,18 @@ export const INPUT_LABELS = {
 "image_b": "图像 B",
 "filename": "文件名"
 },
+"AUSBOSS_NODES_CutOut": {
+"image": "图像",
+"mask": "遮罩",
+"keep": "保留",
+"grow": "扩张",
+"feather": "羽化",
+"clean_edges": "清理边缘",
+"clear_haze": "清除雾气",
+"solid_above": "实心阈值",
+"smooth_frames": "平滑帧数",
+"preview": "预览"
+},
 "AUSBOSS_NODES_EditLock": {
 "model": "模型",
 "vae": "VAE",
@@ -58,6 +70,22 @@ export const INPUT_LABELS = {
 "edit_lock": "编辑锁",
 "feather": "羽化",
 "remove_tint": "去掉粉色调"
+},
+"AUSBOSS_NODES_FilmGrain": {
+"image": "图像",
+"amount": "强度",
+"size": "尺寸",
+"roughness": "粗糙度",
+"color": "颜色",
+"moving": "移动",
+"seed": "种子",
+"mask": "遮罩",
+"preview": "预览",
+"auto": "自动",
+"auto_amount": "自动定量",
+"auto_size": "自动尺寸",
+"grain_from": "颗粒来源",
+"auto_color": "自动取色"
 },
 "AUSBOSS_NODES_FlashVSRUpscale": {
 "frames": "帧数",
@@ -101,7 +129,9 @@ export const INPUT_LABELS = {
 "video_job": "视频任务",
 "sound": "声音",
 "music": "音乐",
-"clip_sound": "剪辑声音"
+"clip_sound": "剪辑声音",
+"full_prompt": "完整提示词",
+"tidy": "整理台词"
 },
 "AUSBOSS_NODES_ImageCropRotatePad": {
 "image": "图像",
@@ -154,6 +184,16 @@ export const INPUT_LABELS = {
 "AUSBOSS_NODES_ImageSize": {
 "image": "图像"
 },
+"AUSBOSS_NODES_ImageToolbox": {
+"image": "图像",
+"job": "任务",
+"pieces": "切片数",
+"width": "宽度",
+"height": "高度",
+"position": "位置",
+"move_right": "向右移",
+"move_down": "向下移"
+},
 "AUSBOSS_NODES_CropForInpaint": {
 "image": "图像",
 "mask": "遮罩",
@@ -180,7 +220,18 @@ export const INPUT_LABELS = {
 "fix_edge_halo": "修复边缘光晕",
 "color_match": "颜色匹配",
 "seam": "接缝",
-"paste_onto": "粘贴到"
+"paste_onto": "粘贴到",
+"follow_changes": "跟随改动"
+},
+"AUSBOSS_NODES_KeepDetail": {
+"image": "图像",
+"detail_from": "细节来源",
+"detail_size": "细节尺寸",
+"strength": "强度",
+"color_detail": "细节颜色",
+"edge_safe": "边缘保护",
+"mask": "遮罩",
+"preview": "预览"
 },
 "AUSBOSS_NODES_Krea2Encode": {
 "clip": "CLIP",
@@ -190,7 +241,8 @@ export const INPUT_LABELS = {
 "reference": "参考",
 "extra_image": "附加图像",
 "vlm_reference": "视觉模型参考",
-"mask": "遮罩"
+"mask": "遮罩",
+"reference_curve": "参考曲线"
 },
 "AUSBOSS_NODES_Krea2OutpaintModelPatch": {
 "model": "模型",
@@ -259,7 +311,8 @@ export const INPUT_LABELS = {
 "audio": "音频",
 "start_seconds": "起始秒数",
 "end_seconds": "结束秒数",
-"max_seconds": "最大秒数"
+"max_seconds": "最大秒数",
+"clean_up": "清理音频"
 },
 "AUSBOSS_NODES_LoadVideo": {
 "video": "视频",
@@ -276,7 +329,8 @@ export const INPUT_LABELS = {
 "loras": "LoRA 链",
 "clip": "CLIP",
 "trigger_separator": "触发词分隔符",
-"on_missing": "缺失时"
+"on_missing": "缺失时",
+"curve": "曲线"
 },
 "AUSBOSS_NODES_MaskByName": {
 "image": "图像",
@@ -314,6 +368,25 @@ export const INPUT_LABELS = {
 "a": "前半段",
 "b": "后半段",
 "c": "第三段"
+},
+"AUSBOSS_NODES_PauseShot": {
+"model_3d_info": "3D 模型信息",
+"camera_info": "相机信息",
+"width": "宽度",
+"height": "高度",
+"pause": "暂停",
+"panorama": "全景",
+"mesh": "网格",
+"view": "视角",
+"unique_id": "唯一 ID",
+"prompt": "提示词"
+},
+"AUSBOSS_NODES_PhotoCamera": {
+"image": "图像",
+"mask": "遮罩",
+"fov": "视场角",
+"pad_factor": "扩边倍数",
+"canvas_width": "画布宽度"
 },
 "AUSBOSS_NODES_PromptVariations": {
 "text": "文本",
@@ -367,8 +440,10 @@ export const INPUT_LABELS = {
 "preview": "预览",
 "step_preview": "步预览",
 "autosave": "自动保存",
+"civitai_info": "Civitai 信息",
 "prompt": "提示词",
-"extra_pnginfo": "附加 PNG 信息"
+"extra_pnginfo": "附加 PNG 信息",
+"unique_id": "唯一 ID"
 },
 "AUSBOSS_NODES_SaveVideo": {
 "fps": "帧率",
@@ -396,6 +471,11 @@ export const INPUT_LABELS = {
 "text": "文本"
 },
 "AUSBOSS_NODES_StepPreview": {},
+"AUSBOSS_NODES_StrengthCurve": {
+"points": "控制点",
+"high": "高",
+"low": "低"
+},
 "AUSBOSS_NODES_TextLines": {
 "text": "文本",
 "split": "拆分",
@@ -477,7 +557,9 @@ export const INPUT_LABELS = {
 "end_frame": "结束帧",
 "frame_load_cap": "最多载入帧数",
 "fixed_frames": "固定帧数",
-"last_seconds": "末尾秒数"
+"last_seconds": "末尾秒数",
+"min_seconds": "最短时长",
+"max_seconds": "最大秒数"
 },
 "AUSBOSS_NODES_WorkflowNote": {
 "note": "备注"

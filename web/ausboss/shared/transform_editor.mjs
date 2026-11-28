@@ -4,13 +4,16 @@ import { linkedNodeInfo, timingUnits as clipUnits } from "./timing_links.mjs";
 import { PANEL_LABELS } from "./panel_controls.mjs";
 import { hideInputsInDef, hideWidget } from "./widget_visibility.mjs";
 import { mountTransformTrim } from "./transform_trim.mjs";
+import { mountClipWindow } from "./clip_window.mjs";
 import { clipOutputRate, inputNumber } from "./clip_rate.mjs";
+import { wiredFieldText, wiredNumber, wiredResize, wiredSummaryParts, wiredSwitch } from "./transform_wired.mjs";
 import { BRAND, chainCallback, keepDomWidgetWidthAuto, notifyAusbossChange, showToast } from "./index.mjs";
 import { WIDGET_FRAME, fillNodeHeight, holdVueNodeMinWidth, holdVuePanelMinHeight } from "./panel_layout.mjs";
 import { mediaViewQuery, unlistedMedia } from "./media_list.mjs";
 import { createMediaPicker } from "./media_picker.mjs";
 import { normalizeFillColor } from "./fill_color.mjs";
 import { makeSlideSwitch } from "./slide_switch.mjs";
+import { t } from "./i18n.mjs";
 import { makeScrubInput } from "./scrub_input.mjs";
 import { confirmDiscard } from "./discard_prompt.mjs";
 import { PIXEL_PROBE, featherGeneratedMask, generatedAreaMask, overlayPlan, pixelReadTrusted, seeThroughMap, stitchBlendFromMask } from "./stitch_preview.mjs";
@@ -80,7 +83,7 @@ import {
   wrapDegrees,
   zoomAround,
 } from "./transform_geometry.mjs";
-import { clampFrame, clipInfo, frameTime } from "./timeline_math.mjs";
+import { clampFrame, clipInfo, frameTime, lengthLimits, limitsSummary, setLengthLimit } from "./timeline_math.mjs";
 import { liftSocket } from "./widget_card.mjs";
 import { COPY_EDITS_SETTING, copyPicture, transformPicture } from "./transform_picture.mjs";
 
@@ -91,6 +94,9 @@ const HIDDEN_WIDGETS = [
   "pad_left", "pad_top", "pad_right", "pad_bottom", "feather", "canvas_multiple", "fill_color",
   "seek_mode", "frame_index", "frame_time",
   "start_seconds", "end_seconds", "every_nth", "max_frames", "frame_snap", "fixed_frames",
+  // Clip node: the length limits, and the App-mode clip window (a DOM
+  // widget shown only in a form that lists it, js/app_mode/).
+  "min_seconds", "max_seconds", "clip_window",
   // Stitch settings (clip and image nodes), driven by the editor's Inpaint & Stitch section.
   "stitch_blend", "stitch_grow",
   // Image node: what a painted part is handed on as, set in the same section.
@@ -186,6 +192,7 @@ function installStyles() {
     .ausboss-transform-group-title{display:inline-flex;align-items:center;gap:6px;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
     .ausboss-transform-group-caret{display:inline-block;color:${BRAND};font-size:11px;transition:transform .14s ease}
     .ausboss-transform-group.open .ausboss-transform-group-caret{transform:rotate(90deg)}
+    .ausboss-transform-wired{display:inline-flex;align-items:center;justify-content:flex-end;min-height:24px;padding:0 6px;border:1px dashed #3a5352;border-radius:5px;color:#8ca8a5;font:500 11px system-ui;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:default}
     .ausboss-transform-group-summary{display:inline-flex;align-items:center;gap:6px;min-width:0;color:#8ca8a5;font:500 11px system-ui;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .ausboss-transform-group-swatch{flex:none;width:10px;height:10px;border:1px solid #555b63;border-radius:3px;box-sizing:border-box}
     .ausboss-transform-group-meta{min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -549,7 +556,7 @@ function buildMediaSourceCard(state) {
   fileInput.addEventListener("change", async () => {
     if (!fileInput.files?.[0]) return;
     fileInput.disabled = true;
-    uploadText.textContent = "Loading…";
+    uploadText.textContent = "加载中…";
     upload.setAttribute("aria-busy", "true");
     try {
       await uploadMedia(node, kind, fileInput.files[0]);
@@ -602,6 +609,15 @@ export function transformGroupOpen(node) {
   return node?.properties?.[TRANSFORM_GROUP_OPEN_PROPERTY] === true;
 }
 
+// The clip node's "Clip length limits" fold, under Crop, pad & resize: the
+// min_seconds / max_seconds pair, closed by default. Its own node property,
+// so it opens and shuts on its own.
+export const LIMITS_GROUP_OPEN_PROPERTY = "ausboss_clip_limits_open";
+
+function limitsGroupOpen(node) {
+  return node?.properties?.[LIMITS_GROUP_OPEN_PROPERTY] === true;
+}
+
 export function transformGroupSummary(state) {
   const node = state.node;
   const parts = [];
@@ -618,16 +634,9 @@ export function transformGroupSummary(state) {
     parts.push(`自定义 ${ratioLabel(canvas.width, canvas.height)}`);
   }
   if (lockActive(state)) parts.push("held");
-  const feather = Math.round(Number(value(node, "feather", 0)) || 0);
-  if (feather > 0) parts.push(`feather ${feather} px`);
-  const multiple = Math.round(Number(value(node, "canvas_multiple", 1)) || 1);
-  if (multiple > 1) parts.push(`÷${multiple}`);
-  if (widget(node, "resize_to_megapixels") && value(node, "resize_to_megapixels", false)) {
-    const mp = Number(value(node, "megapixels", 1)) || 1;
-    const steps = Math.round(Number(value(node, "resolution_steps", 1)) || 1);
-    parts.push(`${mp.toFixed(2)} MP`);
-    if (steps > 1 && multiple <= 1) parts.push(`÷${steps}`);
-  }
+  // Feather, Align and the resize as the run uses them: a linked input runs
+  // with the wired value, not the widget's own (js/shared/transform_wired.mjs).
+  parts.push(...wiredSummaryParts(node));
   return parts.join(" · ");
 }
 
@@ -697,6 +706,94 @@ function buildTransformGroup(state, rows) {
   });
   head.addEventListener("pointerdown", (event) => event.stopPropagation());
   state.syncTransformGroup = sync;
+  chainCallback(node, "onConfigure", () => queueMicrotask(() => {
+    if (!state.disposed) { apply(); sync(); measureChrome(state); }
+  }));
+  apply();
+  sync();
+  return group;
+}
+
+// Clip length limits: Shortest and Longest, in seconds (min_seconds,
+// max_seconds; 0 is off). Built like the Crop, pad & resize fold and opens
+// the same way: the picture keeps its size and the node grows by the body.
+function buildLimitsGroup(state) {
+  const node = state.node;
+  const group = createElement("div", "ausboss-transform-group ausboss-transform-limits");
+  const head = createElement("button", "ausboss-transform-group-head");
+  head.type = "button";
+  const left = createElement("span", "ausboss-transform-group-title");
+  const caret = createElement("span", "ausboss-transform-group-caret", "▸");
+  caret.setAttribute("aria-hidden", "true");
+  left.append(caret, createElement("span", "", "片段长度限制"));
+  const right = createElement("span", "ausboss-transform-group-summary");
+  head.append(left, right);
+  const body = createElement("div", "ausboss-transform-group-body");
+  const row = createElement("div", "ausboss-transform-row ausboss-transform-canvas-row");
+  const current = () => ({ min: Number(value(node, "min_seconds", 0)) || 0, max: Number(value(node, "max_seconds", 0)) || 0 });
+  const fields = {};
+  const write = (edge, amount) => {
+    const next = setLengthLimit(edge, amount, current());
+    setValue(node, "min_seconds", next.min);
+    setValue(node, "max_seconds", next.max);
+    sync();
+    for (const trim of state.trimViews) trim.sync();
+  };
+  for (const [edge, caption, tip] of [
+    ["min", "最短", "片段最短可以多短，单位秒。0 表示不限。更短的片段会拉长到这一长度；比这更短的视频则整段使用。"],
+    ["max", "最长", "片段最长可以多长，单位秒。0 表示不限。更长的片段或整段视频会被剪到这一长度。"],
+  ]) {
+    const label = createElement("label");
+    const control = makeScrubInput({
+      value: current()[edge], min: 0, max: 86400, step: 0.5, fineStep: 0.1, decimals: 2, minDecimals: 0, width: 72, unit: "s",
+      title: tip,
+      onChange: (amount) => write(edge, amount),
+      onSettle: notifyAusbossChange,
+    });
+    label.title = tip;
+    label.append(createElement("span", "", caption), control.root);
+    row.append(label);
+    fields[edge] = control;
+  }
+  body.append(row);
+  group.append(head, body);
+
+  const apply = () => {
+    const open = limitsGroupOpen(node);
+    group.classList.toggle("open", open);
+    body.hidden = !open;
+    head.setAttribute("aria-expanded", String(open));
+    head.title = open ? "收起片段长度限制" : "展开片段长度限制：片段最短和最长可以是多少";
+  };
+  const sync = () => {
+    const limits = current();
+    const text = limitsSummary(limits.min, limits.max);
+    if (right.textContent !== text) right.textContent = text;
+    const clean = lengthLimits(limits.min, limits.max);
+    right.title = clean.active ? `片段保持 ${text} long` : "不限长度：片段就按你设置的长度。";
+    fields.min.set(limits.min);
+    fields.max.set(limits.max);
+  };
+  head.addEventListener("click", () => {
+    const stageHeight = state.previewCanvas?.clientHeight ?? 0;
+    const before = measureChrome(state) ?? 0;
+    node.properties ??= {};
+    node.properties[LIMITS_GROUP_OPEN_PROPERTY] = !limitsGroupOpen(node);
+    notifyAusbossChange();
+    apply();
+    const after = measureChrome(state) ?? before;
+    holdVuePanelMinHeight(state.previewCanvas?.parentElement, transformPanelFloor(node) - WIDGET_FRAME);
+    if (node.size && after !== before) {
+      const nextHeight = Math.max(transformPanelFloor(node), node.size[1] + after - before);
+      node.setSize?.([node.size[0], nextHeight]);
+      state.stageGrowth = { height: stageHeight, target: nextHeight };
+    }
+    node.setDirtyCanvas?.(true, true);
+    draw(state);
+  });
+  head.addEventListener("pointerdown", (event) => event.stopPropagation());
+  // The limits also change from the saved workflow and from undo.
+  state.trimViews.add({ sync });
   chainCallback(node, "onConfigure", () => queueMicrotask(() => {
     if (!state.disposed) { apply(); sync(); measureChrome(state); }
   }));
@@ -775,6 +872,7 @@ export function installTransformNode(node, kind, mountPanel = null) {
   // center and resize controls into one collapsible group, with a live
   // summary on the header so active settings stay visible when closed.
   panel.append(buildTransformGroup(state, [modeRow.row, chipRow.row, ...canvasRows]));
+  if (state.isClip && widget(node, "min_seconds") && widget(node, "max_seconds")) panel.append(buildLimitsGroup(state));
   panel.append(row);
   state.previewCanvas = preview;
   open.addEventListener("click", () => openEditor(state));
@@ -796,6 +894,7 @@ export function installTransformNode(node, kind, mountPanel = null) {
   } else {
     node.addWidget?.("button", "打开编辑器", null, () => openEditor(state), { serialize: false });
   }
+  if (state.isClip && typeof node.addDOMWidget === "function") installClipWindow(state);
   // A fresh node opens at its floor: the stage as tall as its width asks.
   node.setSize?.([
     Math.max(TRANSFORM_MIN_WIDTH, Math.min(520, node.size?.[0] || TRANSFORM_MIN_WIDTH)),
@@ -829,6 +928,13 @@ export function installTransformNode(node, kind, mountPanel = null) {
           for (const trim of state.trimViews) trim.sync();
         }
       }
+      // A wired value changed upstream (a Float typed to 24): the summary,
+      // the face fields and the size readout follow it.
+      if (!state.disposed) {
+        const wired = JSON.stringify([wiredSummaryParts(node), wiredResize(node)]);
+        if (state.wiredKey !== undefined && wired !== state.wiredKey) queueMicrotask(() => { if (!state.disposed) draw(state); });
+        state.wiredKey = wired;
+      }
       if (state.disposed || state.zoomRedraw || !panelBackingStale(state)) return;
       state.zoomRedraw = requestAnimationFrame(() => { state.zoomRedraw = null; if (!state.disposed) draw(state); });
     });
@@ -852,6 +958,7 @@ export function installTransformNode(node, kind, mountPanel = null) {
   }
   chainCallback(node, "onConnectionsChange", () => queueMicrotask(() => {
     for (const trim of state.trimViews) trim.sync();
+    if (!state.disposed) draw(state);
   }));
   chainCallback(node, "onConfigure", () => queueMicrotask(() => {
     if (state.disposed) return;
@@ -1051,7 +1158,7 @@ function buildAspectChipRow(state) {
       caption.textContent = untouched ? "原图" : "自定义";
       caption.title = `${untouched ? "画面自身的形状" : "没有比例按钮是这个形状"}: ${canvas.width}×${canvas.height} (${ratioLabel(canvas.width, canvas.height)}）。点一个比例就能用。`;
     }
-    caption.classList.toggle("generic", caption.textContent === "比例");
+    caption.classList.toggle("generic", !held && Boolean(request || !picture));
     caption.classList.toggle("custom", Boolean(picture && !request && !untouched && !held));
     caption.classList.toggle("held", held);
     for (const { chip, aspect } of chips) {
@@ -1411,6 +1518,12 @@ function buildCanvasRow(state) {
   stepLabel.append(createElement("span", "", "步长"), steps.root);
   const hasResize = Boolean(widget(node, "resize_to_megapixels"));
   resizeRow.append(resizeLabel, budgetLabel, stepLabel);
+  const wired = [
+    wiredStandIn(node, "feather", feather, 0, (amount) => `${Math.round(amount)} px`),
+    wiredStandIn(node, "canvas_multiple", multiple, 1, (amount) => `${Math.round(amount)} px`),
+    wiredStandIn(node, "megapixels", budget, 1, (amount) => `${Number(amount).toFixed(2)} MP`),
+    wiredStandIn(node, "resolution_steps", steps, 1, (amount) => `${Math.round(amount)} px`),
+  ];
   const sync = () => {
     fill.value = normalizeColor(value(node, "fill_color", "#808080"));
     fill.title = `${fillTitle} 当前值 ${fill.value}。`;
@@ -1420,7 +1533,9 @@ function buildCanvasRow(state) {
     resize.sync();
     budget.set(value(node, "megapixels", 1));
     steps.set(value(node, "resolution_steps", 1));
-    const resizeOn = hasResize && Boolean(value(node, "resize_to_megapixels", false));
+    for (const standIn of wired) standIn();
+    const switched = wiredSwitch(node, "resize_to_megapixels", false);
+    const resizeOn = hasResize && (!switched.known || Boolean(switched.value));
     resizeRow.style.display = hasResize ? "" : "none";
     budgetLabel.style.display = resizeOn ? "" : "none";
     stepLabel.style.display = resizeOn ? "" : "none";
@@ -1432,6 +1547,22 @@ function buildCanvasRow(state) {
     element.addEventListener("pointerdown", (event) => { if (event.target.closest("input,label,button")) event.stopPropagation(); });
   }
   return [alignRow, row, resizeRow];
+}
+
+// A linked setting runs with the wired value, so its number box gives way to
+// that value (or "from a link" when only the run knows it). The box stays the
+// way to set the widget's own value once the link is gone. Returns the sync.
+function wiredStandIn(node, name, control, fallback, format) {
+  const text = createElement("span", "ausboss-transform-wired");
+  text.title = t("由连到这个输入的连线设置。断开连线后可在此输入数值。");
+  text.style.display = "none";
+  control.root.after(text);
+  return () => {
+    const shown = wiredFieldText(wiredNumber(node, name, fallback), format);
+    control.root.style.display = shown === null ? "" : "none";
+    text.style.display = shown === null ? "none" : "";
+    if (shown !== null) text.textContent = shown === "来自连线" ? t("来自连线") : shown;
+  };
 }
 
 // Resize as an off | on pill, on the node face and in the editor.
@@ -1474,7 +1605,7 @@ function syncReadout(state) {
   const source = rotatedSize(state.sourceWidth, state.sourceHeight, current.rotation_degrees);
   const resize = resizeRequest(state.node);
   const chain = sizeChain(current, source, resize);
-  const { tokens, warnings } = litTokens(state, sizeChainTokens(chain));
+  const { tokens, warnings } = readoutTokens(state, chain);
   const prefix = createElement("span", "ausboss-transform-ellipsis");
   tokens.forEach((token, index) => {
     if (index) prefix.append(" → ");
@@ -1764,6 +1895,8 @@ async function requestStoryboard(state, key, attempt = 0) {
       image, times: payload.times, count: payload.count,
       tileWidth: payload.tile_width, tileHeight: payload.tile_height,
     };
+    // The App-mode clip window draws its strip from the same tiles.
+    for (const trim of state.trimViews) trim.sync();
   } catch { /* storyboard is an enhancement, never an error */ }
 }
 
@@ -1932,7 +2065,7 @@ function editorSnapshot(node) {
   }
   const properties = {};
   for (const [key, current] of Object.entries(node.properties ?? {})) {
-    if (key.startsWith("ausboss_") && key !== TRANSFORM_GROUP_OPEN_PROPERTY) properties[key] = JSON.stringify(current);
+    if (key.startsWith("ausboss_") && key !== TRANSFORM_GROUP_OPEN_PROPERTY && key !== LIMITS_GROUP_OPEN_PROPERTY) properties[key] = JSON.stringify(current);
   }
   return { widgets, properties };
 }
@@ -2229,6 +2362,12 @@ function buildControls(state, sidebar) {
   previewSection.append(finalPreview);
   state.finalPreviewCanvas = finalPreview;
 
+  const editorWired = [
+    wiredStandIn(node, "feather", featherNumber, 24, (amount) => `${Math.round(amount)} px`),
+    wiredStandIn(node, "canvas_multiple", multiple, 1, (amount) => `${Math.round(amount)} px`),
+    ...(budget ? [wiredStandIn(node, "megapixels", budget, 1, (amount) => `${Number(amount).toFixed(2)} MP`)] : []),
+    ...(steps ? [wiredStandIn(node, "resolution_steps", steps, 1, (amount) => `${Math.round(amount)} px`)] : []),
+  ];
   sidebar.append(cropSection, rotateSection, padSection);
   if (resizeSection) sidebar.append(resizeSection);
   sidebar.append(actions, previewSection);
@@ -2238,6 +2377,7 @@ function buildControls(state, sidebar) {
     featherNumber.set(value(node, "feather", 24));
     multiple.set(value(node, "canvas_multiple", 1)); color.value = normalizeColor(value(node, "fill_color", "#808080"));
     resize?.sync(); budget?.set(value(node, "megapixels", 1)); steps?.set(value(node, "resolution_steps", 1));
+    for (const standIn of editorWired) standIn();
     if (more) more.value = extra.includes(liveRequest(state) ?? "") ? liveRequest(state) : "";
   };
 }
@@ -2332,6 +2472,43 @@ function buildTrim(state) {
   });
   state.trimViews.add(control);
   return control.root;
+}
+
+// The clip window an App-mode form can list (js/shared/clip_window.mjs):
+// only the part of the video the run uses, as one box to drag. Hidden on
+// the graph, so the node's face is unchanged; js/app_mode/ shows it while a
+// form that lists it is open.
+function installClipWindow(state) {
+  const node = state.node;
+  const view = mountClipWindow({
+    get: (name, fallback) => value(node, name, fallback),
+    set: (name, next) => {
+      setValue(node, name, next);
+      for (const other of state.trimViews) if (other !== view) other.sync();
+    },
+    driven: (name) => trimInputDriven(node, name),
+    number: (name, fallback) => inputNumber(node, name, value(node, name, fallback)),
+    outputRate: () => clipOutputRate(node, state.metadata?.fps, value(node, "every_nth", 1)),
+    metadata: () => state.metadata,
+    storyboard: () => state.storyboard,
+    // Both source modes hold a name the way ComfyUI writes one
+    // ("clip.mp4", "clip.mp4 [output]"), so /view serves either.
+    videoUrl: () => {
+      const query = mediaViewQuery(sourceKey(node, "video") ? videoSourceState(
+        value(node, "source_mode", INPUT_FOLDER_MODE), value(node, "video", ""), value(node, "local_path", ""),
+      ).selection : "");
+      return query ? api.apiURL(`/view?${query}`) : "";
+    },
+    onCommit: notifyAusbossChange,
+  });
+  state.trimViews.add(view);
+  const clipWidget = node.addDOMWidget("clip_window", "ausboss_clip_window", view.root, {
+    serialize: false,
+    hideOnZoom: false,
+  });
+  clipWidget.serialize = false;
+  clipWidget.label = "片段窗口";
+  hideWidget(clipWidget);
 }
 
 function setPlayhead(state, index) {
@@ -2634,8 +2811,9 @@ function draw(state) {
 // measured on every draw; before the panel is on screen, these stand in:
 // the rows of a node with no file picked yet, as the examples open (the
 // canvas row's Resize adds the budget row under it).
-const PANEL_CHROME_CLOSED_ESTIMATE = { image: 188, video: 291, clip: 377 };
-const PANEL_CHROME_OPEN_ESTIMATE = { image: 347, video: 450, clip: 536 };
+// The clip node's rows include the closed Clip length limits fold.
+const PANEL_CHROME_CLOSED_ESTIMATE = { image: 188, video: 291, clip: 417 };
+const PANEL_CHROME_OPEN_ESTIMATE = { image: 347, video: 450, clip: 576 };
 // Node width minus stage width: the DOM widget frame, panel padding, borders.
 const PANEL_SIDE_INSET = 38;
 // The narrowest face the chip row and the button rows fit on.
@@ -2748,10 +2926,23 @@ function drawScene(context, state, render, compact, interactive) {
   context.restore();
 }
 
+// The resize the run makes, wired values included; null when it is off or a
+// link decides a part of it that only the run knows (resizeFromLink).
 function resizeRequest(node) {
-  return value(node, "resize_to_megapixels", false)
-    ? { megapixels: value(node, "megapixels", 1), steps: value(node, "resolution_steps", 1) }
-    : null;
+  const resize = wiredResize(node);
+  return resize && !resize.unknown ? resize : null;
+}
+
+function resizeFromLink(node) {
+  return Boolean(wiredResize(node)?.unknown);
+}
+
+// The size chain's steps, ending on a resize a link decides when it does:
+// the size it lands on is only known at run time.
+function readoutTokens(state, chain) {
+  const result = litTokens(state, sizeChainTokens(chain));
+  if (resizeFromLink(state.node)) result.tokens = [...result.tokens, { label: "resize", text: "来自连线" }];
+  return result;
 }
 
 // The size readout, drawn OUTSIDE the image: under the output rect, above
@@ -2762,7 +2953,7 @@ function resizeRequest(node) {
 // amber line when the steps stretch the picture or the resize undoes Align.
 const READOUT_LINE = 15;
 function drawOutputSize(context, state, render) {
-  const { tokens } = litTokens(state, sizeChainTokens(sizeChain(values(state.node), render.source, resizeRequest(state.node))));
+  const { tokens } = readoutTokens(state, sizeChain(values(state.node), render.source, resizeRequest(state.node)));
   // The amber line is the settled note, as on the face: it waits for the hand.
   const warnings = shownNote(state).warnings;
   const { outputRect } = render;
@@ -3427,7 +3618,7 @@ function sizeLines(state) {
   return lines;
 }
 function drawEmpty(state, text) { state.render = null; state.panelRender = null; syncReadout(state); for (const canvas of [state.canvas, state.previewCanvas]) { if (!canvas) continue; const prepared = prepareCanvas(canvas); drawEmptyCanvas(prepared.context, prepared.width, prepared.height, text); } }
-function drawEmptyCanvas(context, width, height, text) { context.fillStyle = "#111"; context.fillRect(0, 0, width, height); context.fillStyle = "#9ba2aa"; context.font = "13px system-ui"; context.textAlign = "center"; context.fillText(text, width / 2, height / 2); context.textAlign = "left"; }
+function drawEmptyCanvas(context, width, height, text) { context.fillStyle = "#111"; context.fillRect(0, 0, width, height); context.fillStyle = "#9ba2aa"; context.font = "13px system-ui"; context.textAlign = "center"; context.fillText(t(text), width / 2, height / 2); context.textAlign = "left"; }
 
 // True when the node is an AusBoss transform node whose editor can open
 // (installed by installTransformNode). Used by the pack-wide command.

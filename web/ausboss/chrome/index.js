@@ -432,7 +432,7 @@ app.registerExtension({
       name: "标签页图标状态",
       type: "boolean",
       defaultValue: true,
-      category: ["🆎 AusBoss", "Chrome", "标签页图标状态"],
+      category: ["🆎 AusBoss", "界面", "标签页图标状态"],
       tooltip:
         "在浏览器标签页上显示渲染状态：标签图标会在 " +
         "闲置的青绿色方块和执行提示词时带亮点的活动版本之间切换； " +
@@ -453,7 +453,7 @@ app.registerExtension({
       name: "节点耗时标记",
       type: "boolean",
       defaultValue: false,
-      category: ["🆎 AusBoss", "Chrome", "节点耗时"],
+      category: ["🆎 AusBoss", "界面", "节点耗时"],
       tooltip:
         "运行结束后，每个执行过的节点右上角会出现一个小标记， " +
         "显示它花了几秒；被批处理循环重复执行的节点， " +
@@ -472,7 +472,7 @@ app.registerExtension({
       name: "节点实时状态标记",
       type: "boolean",
       defaultValue: true,
-      category: ["🆎 AusBoss", "Chrome", "实时状态"],
+      category: ["🆎 AusBoss", "界面", "实时状态"],
       tooltip:
         "当 AusBoss 节点上报进度时——比如 LaMa 局部重绘的 " +
         "逐帧循环——会在它右上角显示一个标记， " +

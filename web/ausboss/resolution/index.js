@@ -32,17 +32,20 @@ import { WIDGET_FRAME, fillNodeHeight, holdVueNodeMinWidth } from "../shared/pan
 import { hideInputsInDef, hideWidget } from "../shared/widget_visibility.mjs";
 import { liftSlot, markSocketless } from "../shared/widget_card_math.mjs";
 import { makeScrubInput } from "../shared/scrub_input.mjs";
+import { keepKeyInField } from "../shared/canvas_passthrough.mjs";
 import {
   closeSettingsMenu,
   gearIconSvg,
   loadSettings,
   openSettingsMenu,
+  saveSetting,
 } from "../shared/settings_menu.mjs";
 import {
   DEFAULT_RAIL,
   DEFAULT_SNAP,
   DIM_MAX,
   DIM_MIN,
+  RAIL_MAX,
   SNAP_STEPS,
   applyRatioAtBudget,
   chipMatch,
@@ -54,12 +57,16 @@ import {
   offGrid,
   orientRatio,
   parseRail,
+  parseRatioToken,
   parseWorkflowSizes,
+  railEntries,
+  railText,
+  ratioKey,
   readWorkflowPolicy,
   savedWorkflowPolicy,
   workflowRatios,
   quickSizes,
-  ratioLabel,
+  railRatioLabel,
   reduceRatio,
   scrubDim,
   sizeForMegapixels,
@@ -96,15 +103,17 @@ const SETTINGS_SCHEMA = [
     hint: "舞台手势和尺寸阶梯用的网格。手输的数值不吸附。",
   },
   {
-    key: "chips_keep_budget", label: "比例按钮不改预算", type: "toggle",
-    default: false,
-    hint: "比例按钮按当前百万像素改形状，不会直接跳到 "
-      + "那个比例约 1MP 的默认尺寸。",
+    key: "chips_keep_budget", label: "比例按钮保留当前预算", type: "toggle",
+    default: true,
+    hint: "开：比例按钮保留你当前的百万像素。关：点一个比例会跳到"
+      + "那个比例约 1MP 的尺寸。",
   },
   {
-    key: "rail", label: "比例条", type: "text",
-    default: DEFAULT_RAIL, placeholder: DEFAULT_RAIL,
-    hint: "用逗号分隔的比例，显示成比例按钮，例如 \"1:1, 21:9\"。",
+    // Stored as text ("1:1, 16:9, -21:9"); the gear shows it as a list
+    // editor (editRatioRail), never as this text field.
+    key: "rail", label: "比例按钮", type: "text",
+    default: DEFAULT_RAIL,
+    hint: "哪些比例显示成按钮。可以逐个开关，也可以自己加，比如 21:9。",
   },
   { section: "Latent 输出" },
   {
@@ -146,6 +155,25 @@ function installStyles() {
   .ausboss-size-dialog [role=alert]{color:#ffd49e}
   .ausboss-size-dialog p{color:#adc1be;font:12px/1.45 system-ui;margin:7px 0 12px}
   .ausboss-size-dialog footer{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+  .ausboss-size-dialog footer .grow{margin-right:auto}
+  .ausboss-rail-list{list-style:none;margin:0;padding:0;max-height:min(320px,50vh);overflow:auto;
+    border:1px solid #2a3a3a;border-radius:8px;background:#111819}
+  .ausboss-rail-row{display:flex;align-items:center;gap:10px;height:32px;padding:0 6px 0 10px;
+    border-bottom:1px solid #1f2b2b;cursor:pointer}
+  .ausboss-rail-row:last-child{border-bottom:0}
+  .ausboss-rail-row.off{color:#6f8482}
+  .ausboss-rail-row .box{width:24px;height:16px;display:flex;align-items:center;justify-content:center;flex:none}
+  .ausboss-rail-row .box span{display:block;border:1.4px solid currentColor;border-radius:2px;box-sizing:border-box}
+  .ausboss-rail-row .name{font:12px ${MONO};min-width:44px}
+  .ausboss-rail-row .size{flex:1;color:#7f9795;font:11px ${MONO}}
+  .ausboss-rail-row.off .size{color:#4f6260}
+  .ausboss-rail-del{width:24px;height:24px;border:0;border-radius:5px;background:none;color:#7f9795;
+    cursor:pointer;font:15px/1 system-ui}
+  .ausboss-rail-del:hover{background:#3a2424;color:#ffb4a8}
+  .ausboss-rail-add{display:flex;align-items:center;gap:8px;margin-top:10px}
+  .ausboss-rail-add input{flex:1;min-width:0;box-sizing:border-box;height:28px;padding:0 8px;
+    border:1px solid #345554;border-radius:6px;background:#0f1516;color:#d7e4e3;font:12px ${MONO}}
+  .ausboss-rail-add input:focus{outline:none;border-color:#00b4aa}
   .ausboss-res-sec { flex: none; background: #141515; border: 1px solid #252727;
     border-radius: 8px; padding: 6px 8px 8px; }
   .ausboss-res-sechead { display: flex; align-items: baseline;
@@ -517,6 +545,146 @@ function editWorkflowSizes(state) {
   dialog.showModal();
 }
 
+// The gear's "Ratio chips" list: every saved ratio with a switch, a delete
+// button, an add box and a way back to the shipped list. One list for every
+// Latent Size node in this browser, like the gear's other display options.
+function editRatioRail(state) {
+  closeSettingsMenu();
+  let entries = railEntries(state.settings?.rail);
+  const dialog = el("dialog", "ausboss-size-dialog");
+  dialog.setAttribute("aria-label", "比例按钮");
+  const heading = el("label", "", "比例按钮");
+  const hint = el("p", "", "勾上的比例会显示在每个 Latent 尺寸节点上。"
+    + "节点上的翻转按钮能把其中任何一个转成竖版。");
+  const list = el("ul", "ausboss-rail-list");
+  const addRow = el("div", "ausboss-rail-add");
+  const input = el("input");
+  input.type = "text";
+  input.placeholder = "加一个比例，比如 21:9";
+  input.setAttribute("aria-label", "新比例");
+  const add = compactAction("Add");
+  addRow.append(input, add);
+  const error = el("div");
+  error.setAttribute("role", "alert");
+
+  const render = () => {
+    list.textContent = "";
+    const snap = currentSnap(state);
+    for (const entry of entries) {
+      const row = el("li", `ausboss-rail-row${entry.on ? "" : " off"}`);
+      const check = el("input");
+      check.type = "checkbox";
+      check.checked = entry.on;
+      check.setAttribute("aria-label", `Show ${entry.label}`);
+      const box = el("span", "box");
+      const glyph = el("span");
+      const fitted = fitRectInBox(entry.x, entry.y, 22, 14);
+      glyph.style.width = `${fitted.w.toFixed(1)}px`;
+      glyph.style.height = `${fitted.h.toFixed(1)}px`;
+      box.append(glyph);
+      const size = defaultSizeForRatio(entry, snap);
+      const del = el("button", "ausboss-rail-del", "×");
+      del.type = "button";
+      del.title = `Remove ${entry.label}`;
+      del.setAttribute("aria-label", `Remove ${entry.label}`);
+      const toggle = () => {
+        entry.on = !entry.on;
+        error.textContent = "";
+        render();
+      };
+      check.addEventListener("click", (event) => { event.stopPropagation(); toggle(); });
+      row.addEventListener("click", (event) => { if (event.target !== del) toggle(); });
+      del.addEventListener("click", (event) => {
+        event.stopPropagation();
+        entries = entries.filter(other => other !== entry);
+        error.textContent = "";
+        render();
+      });
+      row.append(check, box, el("span", "name", entry.label),
+        el("span", "size", `${size.width} × ${size.height}`), del);
+      list.append(row);
+    }
+    add.disabled = entries.length >= RAIL_MAX;
+  };
+
+  const addTyped = () => {
+    const ratio = parseRatioToken(input.value);
+    if (!ratio) {
+      error.textContent = "比例要写成两个整数，比如 21:9 或 5:4。";
+      input.focus();
+      return;
+    }
+    const existing = entries.find(entry => ratioKey(entry) === ratioKey(ratio));
+    if (existing) {
+      existing.on = true;
+      error.textContent = `${existing.label} 已经在列表里了，所以已经打开。`;
+    } else if (entries.length >= RAIL_MAX) {
+      error.textContent = `列表最多放 ${RAIL_MAX} 个比例。先删掉一个。`;
+      return;
+    } else {
+      entries.push({ ...ratio, on: true });
+      error.textContent = "";
+    }
+    input.value = "";
+    render();
+    list.lastElementChild?.scrollIntoView?.({ block: "nearest" });
+    input.focus();
+  };
+  add.onclick = addTyped;
+  input.addEventListener("keydown", (event) => {
+    keepKeyInField(event);
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    addTyped();
+  });
+
+  const footer = el("footer");
+  const reset = compactAction("恢复默认");
+  reset.classList.add("grow");
+  reset.title = "回到内置列表：六个比例开着，5:4 和 21:9 关着";
+  reset.onclick = () => {
+    entries = railEntries(DEFAULT_RAIL);
+    error.textContent = "";
+    render();
+  };
+  const cancel = compactAction("Cancel");
+  const save = compactAction("Save");
+  cancel.onclick = () => dialog.close();
+  save.onclick = () => {
+    if (!entries.some(entry => entry.on)) {
+      error.textContent = "至少留一个比例开着。";
+      return;
+    }
+    const rail = railText(entries);
+    saveSetting(SETTINGS_SCOPE, SETTINGS_SCHEMA, "rail", rail);
+    for (const other of latentSizeStates()) {
+      other.settings = { ...other.settings, rail };
+      buildPanel(other);
+      fitNode(other);
+    }
+    dialog.close();
+  };
+  footer.append(reset, cancel, save);
+  dialog.append(heading, hint, list, addRow, error, footer);
+  document.body.append(dialog);
+  dialog.addEventListener("close", () => dialog.remove(), { once: true });
+  render();
+  dialog.showModal();
+}
+
+// Every live Latent Size panel, in the open graph and the one on screen
+// (a subgraph), so a changed chip list shows everywhere at once.
+function latentSizeStates() {
+  const states = new Set();
+  for (const graph of [app.graph, app.canvas?.graph]) {
+    for (const node of graph?.nodes ?? graph?._nodes ?? []) {
+      const state = node?.__ausbossResolution;
+      if (state && !state.disposed) states.add(state);
+    }
+  }
+  return states;
+}
+
 function repaint(state) {
   const { width, height } = getSize(state);
   const snap = currentSnap(state);
@@ -525,7 +693,7 @@ function repaint(state) {
 
   state.dimLabel.textContent = `${width} × ${height}`;
   state.subMp.textContent = `${megapixels(width, height).toFixed(2)} MP`;
-  state.subRatio.textContent = state.strict ? `${ratio.x}:${ratio.y}` : ratioLabel(width, height);
+  state.subRatio.textContent = state.strict ? `${ratio.x}:${ratio.y}` : railRatioLabel(width, height, state.railRatios);
   state.offGridDot.style.display = !state.strict && offGrid(width, height, snap) ? "" : "none";
   state.dots.style.display = state.settings?.show_grid === false ? "none" : "";
 
@@ -603,10 +771,10 @@ function repaint(state) {
       state.quickKey = quickKey;
       rebuildQuick(state, width, height, snap, !picks && !onRail, picks);
     }
-    state.quickHint.textContent = state.policyError ? "列表无效 · 到设置里改"
-      : linked && state.strict ? "连动尺寸在运行时检查"
+    state.quickHint.textContent = state.policyError ? "列表无效 · 在设置里改"
+      : linked && state.strict ? "联动尺寸在运行时才校验"
       : state.strict ? `Allowed · ${ratio.x}:${ratio.y}` : picks ? "工作流推荐"
-      : onRail ? `按 ${ratioLabel(width, height)} · /${snap}` : `自定义 · /${snap}`;
+      : onRail ? `for ${railRatioLabel(width, height, state.railRatios)} · /${snap}` : `custom · /${snap}`;
   }
   state.quickButtons.forEach(({ button, size }) => {
     button.disabled = linked;
@@ -901,6 +1069,10 @@ function buildPanel(state) {
         key: "workflow_sizes", type: "action", label: "工作流分辨率", button: "编辑列表",
         onAction: () => editWorkflowSizes(state),
       }, ...SETTINGS_SCHEMA.filter(e => !state.strict || !["default_snap", "chips_keep_budget", "rail"].includes(e.key)).map((entry) => {
+        if (entry.key === "rail") {
+          return { key: "rail_list", type: "action", label: entry.label, hint: entry.hint,
+            button: "编辑列表", onAction: () => editRatioRail(state) };
+        }
         const input = entry.key === "latent" ? "latent" : entry.key === "batch" ? "batch_size" : null;
         return input && axisLinked(state, input) ? { section: `${entry.label} 已联动` } : entry;
       })],
@@ -912,7 +1084,10 @@ function buildPanel(state) {
         batch: Number(state.batchWidget?.value ?? 1),
       },
       onChange: (values, key) => {
-        state.settings = values;
+        // The menu's values lack the rail (its row is the list editor), so
+        // keep the stored one; after a Reset that is the shipped list.
+        state.settings = { ...loadSettings(SETTINGS_SCOPE, SETTINGS_SCHEMA), ...values };
+        delete state.settings.rail_list;
         if (key === "latent" && state.latentWidget) {
           state.latentWidget.value = values.latent;
           state.latentWidget.callback?.(values.latent);

@@ -1,4 +1,4 @@
-"""AusBoss 节点包 —— 上游 ComfyUI-AusBoss v2.26.4 的整体移植。
+"""AusBoss 节点包 —— 上游 ComfyUI-AusBoss v2.29.0 的整体移植。
 
 上游用 V1 写法（ComfyUI 直接读本模块的 NODE_CLASS_MAPPINGS），Feng 主体用 V3 写法
 （comfy_entrypoint + io.ComfyNode）。ComfyUI 的加载器对同一个 __init__.py 只走一条分支，
@@ -26,7 +26,9 @@ NODE_MODULES = [
     "node_callout",
     "node_color_match",
     "node_compare",
+    "node_cut_out",
     "node_edit_lock",
+    "node_film_grain",
     "node_flashvsr_upscale",
     "node_frame_interpolate",
     "node_free_memory",
@@ -35,7 +37,9 @@ NODE_MODULES = [
     "node_image_folder",
     "node_image_resize",
     "node_image_size",
+    "node_image_toolbox",
     "node_inpaint_crop_stitch",
+    "node_keep_detail",
     "node_krea2_encode",
     "node_krea2_model_patch",
     "node_lama_inpaint",
@@ -49,6 +53,8 @@ NODE_MODULES = [
     "node_mask_by_name",
     "node_mask_by_touch",
     "node_math",
+    "node_pause_shot",
+    "node_photo_camera",
     "node_prompt_variations",
     "node_realign_to_source",
     "node_refine_mask",
@@ -60,6 +66,7 @@ NODE_MODULES = [
     "node_select_frame",
     "node_show_text",
     "node_step_preview",
+    "node_strength_curve",
     "node_text_lines",
     "node_tiled_upscale",
     "node_video_crop_rotate_pad",

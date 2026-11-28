@@ -234,7 +234,7 @@ app.registerExtension({
         + "自己的名字。默认情况下，指针停在 "
         + "图上时开始。选另一种方式则要等你点击某个 "
         + "东西或按节点上的 Look 才会运行。",
-      category: ["🆎 AusBoss", "Mask by Touch", "Look"],
+      category: ["🆎 AusBoss", "点选取遮罩", "外观"],
       onChange(value) {
         lookOnButton = value === "button";
         for (const face of faces) if (face.alive) face.resyncTools?.();
