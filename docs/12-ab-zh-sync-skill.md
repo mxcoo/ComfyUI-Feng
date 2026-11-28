@@ -1,6 +1,6 @@
-<!-- 这份是 DSH skill 的原样备份：装到别的机器上时，把它复制成 ~/.dsh/skills/ausboss-sync-zh/SKILL.md 即可；本文件只作为仓库内的可读副本。 -->
+<!-- 这份是 DSH skill（ab-zh）的原样备份：装到别的机器上时，复制成 ~/.dsh/skills/ab-zh/SKILL.md 即可；本文件只作为仓库内的可读副本。 -->
 ---
-name: ausboss-sync-zh
+name: ab-zh
 description: "把 vendor 进 ComfyUI 插件里的上游节点包（现在这套流程跑的是 ComfyUI-AusBoss → ComfyUI-Feng）升级到上游新版，并保持节点数据、后端报错、前端文案、帮助文档全中文。用在上游发了新 tag、用户说「同步上游 / 看看有什么更新的然后同步翻译 / 升级 AusBoss 并汉化」这类请求时。"
 ---
 
