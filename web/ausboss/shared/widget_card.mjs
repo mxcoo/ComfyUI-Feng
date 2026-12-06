@@ -125,7 +125,7 @@ export function ensureCardCss() {
 .ausboss-card-select:focus-visible{outline:2px solid ${T.brand};outline-offset:1px}
 .ausboss-card-text{width:100%;height:${ROW_HEIGHT}px;padding:0 8px;box-sizing:border-box;border:1px solid transparent;border-radius:${RADIUS_CONTROL}px;background:${T.fill};color:${T.ink};font:12px ${FONT};min-width:0}
 .ausboss-card-text:focus{outline:none;border-color:${T.brand}}
-.ausboss-card-text::placeholder{color:${T.faint}}
+.ausboss-card-text::placeholder{color:${T.faint};font-style:italic}
 .ausboss-card-area{display:block;width:100%;height:100%;padding:5px 8px;box-sizing:border-box;border:1px solid transparent;border-radius:${RADIUS_CONTROL}px;background:${T.fill};color:${T.ink};font:12px/1.4 ${FONT};resize:none;overflow:auto;min-width:0}
 .ausboss-card-area:focus{outline:none;border-color:${T.brand}}
 .ausboss-card-area::placeholder{color:${T.faint}}
@@ -348,10 +348,19 @@ export function mountWidgetCard(node, { rows, minWidth = 300, first = false, hid
       button.addEventListener("click", () => setWidget(name, value));
       seg.append(button); buttons.set(value, button);
     };
-    const values = comboValues(widget);
-    for (const value of values) add(value, values);
+    // Built again when the choices change: R (refresh model lists) can bring
+    // a new model file after the card was drawn.
+    let built = [];
+    const build = () => {
+      seg.textContent = ""; buttons.clear();
+      built = comboValues(widget);
+      for (const value of built) add(value, built);
+    };
+    build();
     into.append(seg);
     return (vals) => {
+      const values = comboValues(widget);
+      if (values.length !== built.length || values.some((value, index) => value !== built[index])) build();
       // A value the list does not offer (a model file this machine does not
       // have) still shows as what is chosen, as it does in a list.
       const current = vals[name];

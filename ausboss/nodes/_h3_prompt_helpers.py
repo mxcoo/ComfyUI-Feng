@@ -12,6 +12,7 @@ import re
 
 import numpy as np
 
+from ._h3_swap_reader import read_swap
 from ._h3_cast_helpers import EDIT, KEEP, NEEDS_NO_WORDS, ONE_GOES, REVOICE, SWAP, Cast, number_pictures, swap_appearances
 from ._h3_cast_helpers import TOKEN, things_that_perform
 from ._h3_script_helpers import (
@@ -25,7 +26,6 @@ from ._h3_script_helpers import (
     script_parts,
     speakers,
     voice_of,
-    without_speech,
 )
 
 SECTIONS = (
@@ -96,14 +96,20 @@ def add_task(summary, task):
     return "[" + " + ".join(tasks) + "]" + summary[match.end() :]
 
 
-def spoken_line(speaker, words, language, voice_label, on_screen, number=1, lips="", delivery=""):
+def spoken_line(speaker, words, language, voice_label, on_screen, number=1, lips="", delivery="", verb="says"):
     """The sentence that carries the words, with the speaker's mouth stated
     the way H3 needs it: moving and then closed on screen, closed in a
     voiceover. lips names a video whose lip movement the words land on."""
     line = f"<d>[{language}] {words}</d>"
     if speaker is None:  # The typed line around it already says who speaks.
         return line
-    said = f"says {delivery}" if delivery else "says"
+    said = f"{verb} {delivery}" if delivery else verb  # "whispers", "says quietly"
+    if speaker.startswith("\x04"):  # Someone on screen named in words: "the customer".
+        name = speaker[1:]
+        return (
+            f"{name[:1].upper()}{name[1:]} ({f'S{number}'}) {said}, {line} The jaw and lips of {name} move clearly "
+            f"through every word. {name[:1].upper()}{name[1:]} closes the lips."
+        )
     if not speaker.startswith("<"):  # A thing off screen, like a card reader.
         return f"{speaker} (S{number}) {said} from off screen, {line} Nobody on screen moves their lips to these words."
     if on_screen:
@@ -298,7 +304,7 @@ def put_on_from_pictures(script, jobs):
 
 
 def write_prompt(script, seconds=15.0, camera="", look="", sound="", language="English", voice=False, song_beats=None,
-                 ask=None, jobs=None, video="", soundtrack=False, clip_sound=False, speech=None):
+                 ask=None, jobs=None, video="", soundtrack=False, clip_sound=False, speech=None, asks=None):
     """The finished prompt.
 
     A typed scene is read and laid out over seconds; H3's own six parts go
@@ -326,6 +332,7 @@ def write_prompt(script, seconds=15.0, camera="", look="", sound="", language="E
         jobs = things_that_perform(script, jobs, video)
         cast = Cast(number_pictures(jobs, video), video)
         cast.voiced = bool(voice)
+        typed = script
         script, cast.appearances = swap_appearances(script, jobs, video)
         scene = read_script(script)
         cast.notice_people(" ".join(moment.text for moment in scene.moments))
@@ -338,7 +345,7 @@ def write_prompt(script, seconds=15.0, camera="", look="", sound="", language="E
         if not scene.moments and video not in NEEDS_NO_WORDS:
             raise ValueError(NO_SCRIPT)
         if video == SWAP and scene.moments:  # Typed words in a swap say which person goes, for a clip with two.
-            cast.name_who_goes([without_speech(moment) for moment in scene.moments])
+            cast.name_who_goes(read_swap(typed, jobs), typed)
             if cast.appearances and cast.clip_clothes:
                 raise ValueError('删掉 "keep the clip\'s clothes" 或 looks like 那一行，这条外观提示会覆盖整个外观。')
             goes = [(who, str(picture.slot)) for who, picture in zip(cast.whos, cast.swappers) if who != ONE_GOES]
@@ -358,8 +365,8 @@ def write_prompt(script, seconds=15.0, camera="", look="", sound="", language="E
         if voice and not any(moment.speech for moment in scene.moments):
             raise ValueError(VOICE_NO_WORDS)
         if ask is not None and video != SWAP:  # A swap keeps the clip's own action; its model only writes the looks.
-            add_moments(scene, seconds, ask, jobs)
-            add_sound(scene, ask, jobs)
+            add_moments(scene, seconds, ask, jobs, (asks or {}).get("next"))
+            add_sound(scene, ask, jobs, (asks or {}).get("heard"))
         audio += soundtrack and video == KEEP
         speaker = next(iter(speakers(scene.moments, cast)), None)
 
@@ -368,10 +375,10 @@ def write_prompt(script, seconds=15.0, camera="", look="", sound="", language="E
 
     if parts is None:
 
-        def say(words, on_screen=True, who="<Subject 1>", number=1, delivery=""):
+        def say(words, on_screen=True, who="<Subject 1>", number=1, delivery="", verb="says"):
             lips = "<Video 1>" if video in (REVOICE, SWAP, EDIT) else ""
             voiced = voice_label if number == 1 else None
-            return spoken_line(who, clean_words(words), language, voiced, on_screen, number, lips, delivery)
+            return spoken_line(who, clean_words(words), language, voiced, on_screen, number, lips, delivery, verb)
 
         parts = script_parts(scene, seconds, camera=camera, look=look, sound=sound, say=say, cast=cast, soundtrack=soundtrack)
 

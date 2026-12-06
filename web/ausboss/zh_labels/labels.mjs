@@ -129,9 +129,10 @@ export const INPUT_LABELS = {
 "video_job": "视频任务",
 "sound": "声音",
 "music": "音乐",
-"clip_sound": "剪辑声音",
+"clip_sound": "片段原声",
 "full_prompt": "完整提示词",
-"tidy": "整理台词"
+"tidy": "整理台词",
+"model_asks": "模型提问"
 },
 "AUSBOSS_NODES_ImageCropRotatePad": {
 "image": "图像",
@@ -411,7 +412,9 @@ export const INPUT_LABELS = {
 "edge_refine": "边缘细化",
 "preview": "预览",
 "guide_image": "引导图",
-"max_hole_size": "最大空洞尺寸"
+"max_hole_size": "最大空洞尺寸",
+"detail_range": "细节范围",
+"fix_threshold": "修正阈值"
 },
 "AUSBOSS_NODES_Resolution": {
 "width": "宽度",

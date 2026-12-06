@@ -39,8 +39,8 @@ export function clipLengthWords(timing) {
     const room = timing.roomFrames ?? Infinity;
     const stops = timing.startSeconds + made / H3_FPS;
     return {
-      title: `H3 makes ${made}，片段共 ${timing.frames} frames · ${seconds(made)} s`,
-      note: `停在 ${String(Number(stops.toFixed(2)))} s。要用完，把片段的 Duration 设为 ${seconds(made)} s${up <= Math.min(room, 15 * H3_FPS) ? ` or ${seconds(up)} s` : ""}.`,
+      title: `H3 用上 ${made} / ${timing.frames} 帧 · ${seconds(made)} s`,
+      note: `H3 会舍掉最后 ${seconds(timing.frames - made)} s，所以在视频里停在 ${String(Number(stops.toFixed(2)))} s。想一点不丢，把片段的 Duration 设成 ${seconds(made)} s${up <= Math.min(room, 15 * H3_FPS) ? ` 或 ${seconds(up)} s` : ""}。`,
       warn: true,
     };
   }

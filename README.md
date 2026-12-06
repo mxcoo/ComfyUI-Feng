@@ -18,8 +18,8 @@ ComfyUI 自定义节点插件。
 
 把 [ComfyUI-AusBoss](https://github.com/ausboss/ComfyUI-AusBoss)（MIT，作者 ausboss）整个包并进了本插件：
 
-- **版本**：2.29.0（上游 `c020e53`），随插件升级，不需要另装 AusBoss；
-- **规模**：62 个节点 + 23 条后端路由 + 62 篇节点帮助 + 175 个前端模块 + 13 组示例工作流；
+- **版本**：2.30.0（上游 `77a3fe1`），随插件升级，不需要另装 AusBoss；
+- **规模**：62 个节点 + 23 条后端路由 + 62 篇节点帮助 + 180 个前端模块 + 13 组示例工作流；
 - **语言**：节点名、分类、描述、输入标签与提示、下拉的显示文字、右键别名、帮助文档、所有前端面板文案，全中文。
 
 ### 分类与节点
@@ -169,7 +169,7 @@ Feng/
 ├── tools/import_presets.py  从外部风格包导入预设
 ├── web/js/prompt_preset.js  预设面板
 ├── web/js/batch_loader.js   批量图片面板
-├── web/ausboss/             内置 AusBoss 的前端（175 个模块）
+├── web/ausboss/             内置 AusBoss 的前端（180 个模块）
 │   ├── <feature>/index.js   每个节点的画布控件
 │   ├── shared/              共用模块（编辑器、时间轴、剪贴板…）
 │   ├── docs/                62 篇中文节点帮助

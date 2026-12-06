@@ -1,10 +1,15 @@
 // The row of chips on H3 Prompt Writer: each picture plugged in, with its @
-// name, a small copy of it and its job, then the video and its job. A slot with nothing plugged in is a faint
-// dashed chip, so it reads as optional. The widgets underneath stay the
-// source of truth: a chip only changes their value.
+// name, a small copy of it and its job, then the video and its job. A slot
+// with nothing plugged in has no chip (js/shared/h3_sockets.mjs holds the
+// rule). A picture whose loader is turned off keeps a faint dashed chip that
+// says so. The widgets underneath stay the source of truth: a chip only
+// changes their value. The chips share one line. On a narrow node the widest
+// chips give way first, their job cut short, so a short job such as "place"
+// stays whole for as long as it can.
 import { app } from "../../../../scripts/app.js";
-import { BRAND, chainCallback } from "./index.mjs";
+import { BRAND, chainCallback, notifyAusbossChange } from "./index.mjs";
 import { THEME as T, FONT_UI } from "./theme.mjs";
+import { SHOW_ALL, chipsToShow } from "./h3_sockets.mjs";
 import { liftSocket } from "./widget_card.mjs";
 import { commitWidgetValue, comboValues } from "./widget_card_math.mjs";
 
@@ -16,13 +21,13 @@ function ensureCss() {
   const style = document.createElement("style");
   style.id = CSS_ID;
   style.textContent = `
-.ausboss-chips{display:flex;flex-wrap:wrap;align-content:flex-start;gap:5px;height:100%;min-width:0;font:600 10.5px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-.ausboss-chip{position:relative;display:flex;align-items:center;gap:4px;height:24px;max-width:100%;padding:0 8px;box-sizing:border-box;border:1px solid #2a3437;border-radius:12px;background:#0b0f10;color:#d8ecea;white-space:nowrap}
+.ausboss-chips{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,max-content);justify-content:start;align-items:start;gap:5px;height:100%;min-width:0;font:600 10.5px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.ausboss-chip{position:relative;display:flex;align-items:center;gap:4px;height:24px;min-width:0;max-width:100%;padding:0 8px;box-sizing:border-box;border:1px solid #2a3437;border-radius:12px;background:#0b0f10;color:#d8ecea;white-space:nowrap}
 .ausboss-chip:hover{border-color:${BRAND}}
 .ausboss-chip img{flex:none;width:18px;height:18px;margin-left:-5px;border-radius:9px;object-fit:cover}
 .ausboss-chip b{flex:none;color:${BRAND};font:700 10px ui-monospace,SFMono-Regular,Menlo,monospace}
 .ausboss-chip em{flex:none;color:#6f8886;font-style:normal;font-weight:500}
-.ausboss-chip-pick{min-width:0;max-width:120px;height:22px;padding:0 12px 0 0;border:none;background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5'%3E%3Cpath d='M1 1l3 3 3-3' fill='none' stroke='%236f8886' stroke-width='1.4'/%3E%3C/svg%3E") no-repeat right 1px center;color:#d8ecea;font:inherit;cursor:pointer;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:left}
+.ausboss-chip-pick{flex:0 1 auto;min-width:0;max-width:120px;height:22px;padding:0 12px 0 0;border:none;background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5'%3E%3Cpath d='M1 1l3 3 3-3' fill='none' stroke='%236f8886' stroke-width='1.4'/%3E%3C/svg%3E") no-repeat right 1px center;color:#d8ecea;font:inherit;cursor:pointer;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:left}
 .ausboss-chip-pick:focus-visible{outline:2px solid ${BRAND};outline-offset:2px;border-radius:3px}
 .ausboss-chip.open{border-color:${BRAND}}
 .ausboss-chip-menu{position:fixed;z-index:10000;box-sizing:border-box;padding:.33em;border:1px solid ${T.rule};border-radius:.66em;background:${T.card};box-shadow:0 10px 32px rgba(0,0,0,.55);font:500 12px/1.25 ${FONT_UI};color:${T.inkSoft}}
@@ -31,6 +36,7 @@ function ensureCss() {
 .ausboss-chip-item.current::before{content:"\\2713"}
 .ausboss-chip-item.current{color:${T.brandInk}}
 .ausboss-chip-item.hot{background:${T.fill};color:${T.ink}}
+.ausboss-chip span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .ausboss-chip.off{border-style:dashed;background:transparent;color:#56706d}
 .ausboss-chip.off:hover{border-color:#2a3437}
 .ausboss-chip.wired{color:#8ba3a1}
@@ -45,6 +51,19 @@ function linkSource(node, name) {
   const link = graph?.links?.[slot.link] ?? graph?._links?.get?.(slot.link);
   const source = graph?.getNodeById?.(link?.origin_id);
   return (source?.mode ?? 0) === 0 ? source ?? {} : null;
+}
+
+const hasWire = (node, name) => {
+  const slot = node.inputs?.find((input) => !input?.widget && input?.name === name);
+  return slot?.link !== null && slot?.link !== undefined;
+};
+
+// The names of the chips this node draws now: picture_1 to picture_4, video.
+export function castChipNames(node) {
+  return chipsToShow({
+    wiredInputs: ["picture_1", "picture_2", "picture_3", "picture_4", "video"].filter((name) => hasWire(node, name)),
+    showAll: Boolean(app.extensionManager?.setting?.get?.(SHOW_ALL)),
+  });
 }
 
 const widgetOf = (node, name) => node.widgets?.find((widget) => widget.name === name) ?? null;
@@ -150,12 +169,19 @@ function choice(node, name, into) {
   const button = add(into, "button", undefined, "ausboss-chip-pick");
   button.type = "button";
   button.setAttribute("aria-haspopup", "listbox");
-  button.title = widget?.options?.tooltip ?? "";
-  const show = (value) => { button.textContent = String(value ?? ""); };
+  // The job can be cut short on a narrow node, so the hint starts with it.
+  const hint = widget?.options?.tooltip ?? "";
+  const show = (value) => {
+    button.textContent = String(value ?? "");
+    button.title = [String(value ?? ""), hint].filter(Boolean).join("\n");
+  };
   show(widget?.value);
   const choose = (value) => {
     show(value);
-    if (widget && value !== widget.value) commitWidgetValue(node, widget, value, app.canvas);
+    if (widget && value !== widget.value) {
+      commitWidgetValue(node, widget, value, app.canvas);
+      notifyAusbossChange();
+    }
     node.setDirtyCanvas?.(true, true);
   };
   button.addEventListener("pointerdown", (event) => event.stopPropagation());
@@ -192,13 +218,21 @@ export function castChips(node) {
     if (openMenu && element.contains(openMenu.owner)) openMenu.close();
     element.textContent = "";
     syncs = [];
+    const names = castChipNames(node);
+    // A faint chip: a socket with nothing in it (only with every socket
+    // shown), or a picture whose loader is turned off.
+    const faint = (name, label, plugIn) => {
+      const empty = chip("off");
+      const off = hasWire(node, name);
+      empty.textContent = off ? `${label} 已关闭` : `+ ${label}`;
+      empty.title = off ? `接在 ${name} 上的加载器关着，所以没用上。` : plugIn;
+      element.append(empty);
+    };
     for (const number of [1, 2, 3, 4]) {
+      if (!names.includes(`picture_${number}`)) continue;
       const source = linkSource(node, `picture_${number}`);
       if (!source) {
-        const empty = chip("off");
-        empty.textContent = `+ @${number}`;
-        empty.title = `把一张图接到 picture_${number}，就能在台词里叫它 @${number}。`;
-        element.append(empty);
+        faint(`picture_${number}`, `@${number}`, `把图片接到 picture_${number}，就能在行文里称它 @${number}。`);
         continue;
       }
       const item = chip();
@@ -215,20 +249,17 @@ export function castChips(node) {
       if (linkSource(node, "video_job")) add(item, "span", "任务来自连线");
       else syncs.push(choice(node, "video_job", item));
       element.append(item);
-    } else {
-      const empty = chip("off");
-      empty.textContent = "+ 视频";
-      empty.title = "把视频接到 video，可以照搬它的动作、换掉人、接着往下演，或者给它换条声音。";
-      element.append(empty);
+    } else if (names.includes("video")) {
+      faint("video", "video", "把视频接到 video，就能沿用它的运镜、换掉里面的人、让它继续演，或者给它换一个新声音。");
     }
 
     for (const run of syncs) run(values);
   };
 
-  const shapeOf = () => JSON.stringify(["picture_1", "picture_2", "picture_3", "picture_4", "video", ...JOBS].map((name) => {
+  const shapeOf = () => JSON.stringify([castChipNames(node), ...["picture_1", "picture_2", "picture_3", "picture_4", "video", ...JOBS].map((name) => {
     const source = linkSource(node, name);
     return source ? [source.id ?? 1, source.imgs?.[0]?.src ?? ""] : 0;
-  }));
+  })]);
   const sync = (values) => {
     latest = values;
     const now = shapeOf();

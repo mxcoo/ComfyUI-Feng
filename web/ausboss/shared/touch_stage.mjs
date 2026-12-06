@@ -712,6 +712,9 @@ function requestRun(face, ask) {
     return false;
   }
   const run = { ask, stamp: face.stamp, epoch: face.sourceEpoch, queued: false };
+  // The Subject and Background picks come back from the model Fine edges
+  // names at the time (BiRefNet while it is off).
+  face.askedFine = settings(face).fine;
   // Runs of this node that are at a picture it no longer has. The one that
   // is running ends by itself once the next job waits; the ones that still
   // wait in the queue would each run for nothing, one after the other, so
@@ -830,6 +833,17 @@ function wantFine(face) {
     pic.fineAsks += 1;
     requestRun(face, "look");
   }, FINE_WAIT_MS);
+}
+
+// Subject and Background are worked out by the model Fine edges names, and
+// by BiRefNet while it is off. Turned off after RMBG-3.0, the picks on show
+// are RMBG-3.0's while the next run makes BiRefNet's, so they are asked for
+// again. (Turned to a model, the fine edge asks anyway.)
+function wantSubjectAgain(face) {
+  const now = settings(face).fine;
+  if (!face.alive || !face.pic || face.pic.provisional || now || face.askedFine === undefined || face.askedFine === now) return;
+  if (!face.items.some((item) => item.t === "subject" || item.t === "background")) return;
+  requestRun(face, "look");
 }
 
 function draw(face) {
@@ -1401,7 +1415,7 @@ function syncChips(face) {
       ? `已选中：现在画的内容会并入这块区域${swaps ? "，上面的箭头可在同一位置把它换成别的东西" : ""}。再点一次可取消。`
       : group.paint
         ? `你自己画的涂画${group.marks > 1 ? `: ${group.marks} marks` : ""}。点击选中：之后画的内容会并入它。`
-        : `${item.t === "all" ? `Every "${item.w}"，全都在图里` : "你选的一样东西"}${onIt}。点击选中：之后画的内容会并入它。`;
+        : `${item.t === "all" ? `「${item.w}」里的每一样，全都在图里` : "你选的一样东西"}${onIt}。点击选中：之后画的内容会并入它。`;
     if (item.t === "name") {
       const same = item.q ? 0 : list.filter((piece) => piece.kind === "name" && piece.name === item.w).length;
       if (same > 1) {
@@ -2393,8 +2407,8 @@ function syncLooking(face) {
   pill.classList.toggle("paused", paused);
   pill.style.setProperty("--done", `${total ? Math.round((done / total) * 100) : 0}%`);
   face.lookIcon.textContent = paused ? "\u25b6" : "\u275a\u275a";
-  face.lookVerb.textContent = paused ? "继续看" : "Pause";
-  face.lookWord.textContent = paused ? "paused" : "looking";
+  face.lookVerb.textContent = paused ? "继续看" : "暂停";
+  face.lookWord.textContent = paused ? "已暂停" : "正在看";
   face.lookCount.textContent = total ? `${done}/${total}` : "\u2026";
   const far = total ? ` ${done} / ${total}` : "";
   pill.title = paused
@@ -2856,7 +2870,7 @@ export function mountTouchStage(node, host) {
   nameField.maxLength = 60;
   nameField.spellcheck = false;
   nameBox.append(nameSign, nameField);
-  const newButton = el("button", "ausboss-touch-new", "+ new");
+  const newButton = el("button", "ausboss-touch-new", "+ 新区域");
   newButton.type = "button";
   newButton.title = "开始新区域：接下来画的内容会有自己的标签，即使它和别的区域相接也一样。";
   chips.append(chipList, newButton, nameBox);
@@ -3034,8 +3048,8 @@ export function mountTouchStage(node, host) {
   face.sizeField = field("Size", face.size, SIZE_HELP);
   face.softField = field("Soft", face.softBox, SOFT_HELP);
   ensurePanelControls();
-  face.undo = button("ausboss-compact-action", "Undo", "撤销上一次选取，或一次清除。", () => undo(face), signal);
-  face.clear = button("ausboss-compact-action", "Clear", "清空所有选取。撤销可以恢复。", () => {
+  face.undo = button("ausboss-compact-action", "撤销", "撤销上一次选取，或一次清除。", () => undo(face), signal);
+  face.clear = button("ausboss-compact-action", "清空", "清空所有选取。撤销可以恢复。", () => {
     dropPending(face);
     face.active = 0;
     face.fresh = 0;
@@ -3100,8 +3114,8 @@ export function mountTouchStage(node, host) {
   face.lookButton.style.display = "none";
   // The whole subject, or everything but it, in one click: ComfyUI's
   // background-removal model says what the subject is.
-  face.subjectButton = button("ausboss-touch-btn whole", "Subject", "", () => addWhole(face, "subject"), signal);
-  face.backgroundButton = button("ausboss-touch-btn whole", "Background", "", () => addWhole(face, "background"), signal);
+  face.subjectButton = button("ausboss-touch-btn whole", "主体", "", () => addWhole(face, "subject"), signal);
+  face.backgroundButton = button("ausboss-touch-btn whole", "背景", "", () => addWhole(face, "background"), signal);
   // While the node looks at the picture: how far along it is, and a press
   // that pauses it (what is lit stays and can be picked) or looks on.
   face.lookPill = button("ausboss-touch-btn lookpill", "", "", () => {
@@ -3193,6 +3207,7 @@ export function mountTouchStage(node, host) {
     paintSwatch(face);
     draw(face);
     wantFine(face);
+    wantSubjectAgain(face);
   };
   // The widget's text was changed from outside (a loaded workflow, an undo).
   face.resync = () => {

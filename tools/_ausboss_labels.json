@@ -20,7 +20,7 @@
   "caption": "说明文字",
   "caption_text": "说明文本",
   "clip": "CLIP",
-  "clip_sound": "剪辑声音",
+  "clip_sound": "片段原声",
   "color_match": "颜色匹配",
   "context_factor": "上下文倍数",
   "context_pixels": "上下文像素",
@@ -265,6 +265,9 @@
   "smooth_frames": "平滑帧数",
   "solid_above": "实心阈值",
   "tidy": "整理台词",
-  "view": "视角"
+  "view": "视角",
+  "detail_range": "细节范围",
+  "fix_threshold": "修正阈值",
+  "model_asks": "模型提问"
  }
 }

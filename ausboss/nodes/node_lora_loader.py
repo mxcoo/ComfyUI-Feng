@@ -140,8 +140,7 @@ class AusBossLoraLoader:
         rows = apply_linked_strengths(parse_lora_stack(loras), linked)
         schedule = as_schedule(curve)
         if schedule is not None and not any(row["curve"] and row["enabled"] for row in rows):
-            print("[AusBoss] LoRA Loader: a strength curve is wired, but no enabled row follows it. "
-                  "Click a row's curve mark to make it follow.")
+            print("[AusBoss] LoRA 加载器：接了强度曲线，但后面没有启用的行跟随它。点某一行的曲线标记，让它跟随。")
         missing: list[dict] = []
         model, clip = apply_lora_stack(model, clip, rows, on_missing=on_missing, missing=missing,
                                        curve=schedule)

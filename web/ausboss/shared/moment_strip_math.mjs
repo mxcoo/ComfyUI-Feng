@@ -69,7 +69,70 @@ export function stripCaption(report) {
   const each = moments.map((moment) => trimmed(moment.end - moment.start));
   if (moments.length === 1) return { text: `${count}, ${each[0]} 秒，一次拍完。下一段加一行，空行表示切开。`, warn: false };
   const even = each.every((length) => length === each[0]);
-  return { text: `${even ? `${count}, ${each[0]} s each` : count}, 一镜到底。点两个时刻之间就在那里切。`, warn: false };
+  return { text: `${even ? `${count} 段，每段 ${each[0]} 秒` : `${count} 段`}, 一镜到底。点两个时刻之间就在那里切。`, warn: false };
+}
+
+// What each other picture does in a swap, in plain words.
+const PICTURE_WORDS = {
+  place: (slot) => `@${slot} 是场景。`,
+  outfit: (slot, wearer) => `@${slot} 是服装${wearer ? `，穿在 @${wearer} 身上` : ""}。`,
+  thing: (slot) => `@${slot} 是画面里的一件东西。`,
+  style: (slot) => `@${slot} 决定风格。`,
+};
+
+// What a swap's lines were read as, in plain words: who each new person
+// replaces and how they look, the other pictures, who says what, then any
+// words a swap leaves out.
+export function readLines(read) {
+  if (!read) return [];
+  if (read.problem) return [{ text: read.problem, warn: true }];
+  const lines = (read.people ?? []).map((person) => {
+    let text = `@${person.slot} 换掉 ${person.goes}${person.named ? "" : "（没点名是谁）"}。`;
+    if (person.looks) text += ` 样子：${person.looks}。`;
+    else if (read.keeps_clip_clothes) text += " 沿用片段里的衣服。";
+    return { text, warn: false };
+  });
+  for (const picture of read.pictures ?? []) {
+    const words = PICTURE_WORDS[picture.job];
+    lines.push({ text: words ? words(picture.slot, picture.worn_by) : `@${picture.slot} 用作 ${picture.job}。`, warn: false });
+  }
+  for (const line of read.says ?? []) {
+    lines.push({ text: `${line.slot ? `@${line.slot}` : "片段里的某人"}说「${line.words}」`, warn: false });
+  }
+  const words = unusedWords(read);
+  if (words) lines.push({ text: `没用上：${words}。换人只改引号里的台词，机位和运动都沿用片段。`, warn: true });
+  return lines;
+}
+
+// The same reading as the Ref2VA prompt names it: the cast lines the writer
+// sends to H3, then any words it leaves out.
+export function castLines(read) {
+  if (!read) return [];
+  if (read.problem) return [{ text: read.problem, warn: true }];
+  const lines = (read.cast ?? []).map((text) => ({ text, warn: false }));
+  const words = unusedWords(read);
+  if (words) lines.push({ text: `没发送：${words}（换人沿用片段的机位和运动）`, warn: true });
+  return lines;
+}
+
+function unusedWords(read) {
+  return (read.unused ?? []).map((clause) => `\u201c${clause}\u201d`).join(", ");
+}
+
+// A cast line in pieces, so the tags can be coloured: subject, video,
+// picture, removed, speech marks, and plain words.
+export function castPieces(text) {
+  const pieces = [];
+  const pattern = /(<Subject \d+>)|(<Video \d+>)|(<Picture \d+>)|(\u2192 removed)|(<\/?d>)/g;
+  let at = 0;
+  for (const match of text.matchAll(pattern)) {
+    if (match.index > at) pieces.push({ kind: "", text: text.slice(at, match.index) });
+    const kind = match[1] ? "subject" : match[2] ? "video" : match[3] ? "picture" : match[4] ? "removed" : "speech";
+    pieces.push({ kind, text: match[0] });
+    at = match.index + match[0].length;
+  }
+  if (at < text.length) pieces.push({ kind: "", text: text.slice(at) });
+  return pieces;
 }
 
 // The seconds the bar under the script marks: every second up to 10 s,

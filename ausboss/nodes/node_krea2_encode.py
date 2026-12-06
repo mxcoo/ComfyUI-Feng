@@ -208,8 +208,7 @@ class AusBossKrea2Encode:
                     positive, reference_strength_hooks(schedule), append_hooks=True
                 )
         elif reference_curve is not None:
-            print("[AusBoss] Krea 2 Encode: reference_curve is wired, but no reference "
-                  "reaches the model (wire a VAE and a reference picture).")
+            print("[AusBoss] Krea 2 编码器：接了 reference_curve，但没有参考到达模型（请接上 VAE 和一张参考图片）。")
 
         negative = clip.encode_from_tokens_scheduled(clip.tokenize(negative_prompt or ""))
         return (positive, negative)

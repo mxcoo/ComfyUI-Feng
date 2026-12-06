@@ -10,5 +10,9 @@
  "The curve input takes a list of numbers (FLOATS), like Strength Curve's output.": "curve 输入要一串数字（FLOATS），比如「强度曲线」的输出。",
  "[AusBoss] Keep Detail: detail_from was resized to the image's size.": "[AusBoss] 保留细节：detail_from 被缩放成了这张图的尺寸。",
  "[AusBoss] Krea 2 Encode: reference_curve is wired, but no reference reaches the model (wire a VAE and a reference into Krea 2 Outpaint Model Patch).": "[AusBoss] Krea 2 编码：接了 reference_curve，但没有参考图进到模型（要给 Krea 2 扩图模型补丁接上 VAE 和参考图）。",
- "[AusBoss] LoRA Loader: a strength curve is wired, but no enabled row follows it. Click a row's curve mark to make it follow the curve.": "[AusBoss] LoRA 加载器：接了强度曲线，但没有启用的行跟随它。点一下行上的曲线标记，让这一行跟着曲线走。"
+ "[AusBoss] LoRA Loader: a strength curve is wired, but no enabled row follows it. Click a row's curve mark to make it follow the curve.": "[AusBoss] LoRA 加载器：接了强度曲线，但没有启用的行跟随它。点一下行上的曲线标记，让这一行跟着曲线走。",
+ "RMBG-3.0's answer is not a picture": "RMBG-3.0 返回的不是一张图片",
+ "the background-removal model's answer is not one mask the size of the picture": "抠背景模型返回的不是与图片同尺寸的单个遮罩",
+ "[AusBoss] Krea 2 Encode: reference_curve is wired, but no reference reaches the model (wire a VAE and a reference picture).": "[AusBoss] Krea 2 编码器：接了 reference_curve，但没有参考到达模型（请接上 VAE 和一张参考图片）。",
+ "[AusBoss] LoRA Loader: a strength curve is wired, but no enabled row follows it. Click a row's curve mark to make it follow.": "[AusBoss] LoRA 加载器：接了强度曲线，但后面没有启用的行跟随它。点某一行的曲线标记，让它跟随。"
 }

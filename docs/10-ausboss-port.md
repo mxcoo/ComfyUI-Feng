@@ -4,7 +4,7 @@
 搬来的 62 个节点，并做了完整汉化：节点名、分类、描述、输入提示（tooltip）、输出名、
 下拉框的**显示文字**、前端面板里的按钮与提示、以及每篇节点帮助文档，全部是中文。
 
-上游版本固定在 `2.29.0`（commit `c020e53`），记录在 `ausboss/_version.py`。
+上游版本固定在 `2.30.0`（commit `77a3fe1`），记录在 `ausboss/_version.py`。
 
 ## 1. 目录
 
@@ -13,7 +13,7 @@
 | `ausboss/nodes/` | 上游的 93 个 Python 模块（43 个节点文件 + 47 个 helpers + 门禁/缓存工具） |
 | `ausboss/__init__.py` | 把 44 个节点模块并成 `NODE_CLASS_MAPPINGS`，末尾调用汉化层 |
 | `ausboss/zh/` | 汉化层：`localize.py`（改类属性）+ `nodes.json`（中文数据） |
-| `web/ausboss/` | 上游 175 个前端模块与 62 篇帮助文档（`docs/`），已按 Feng 的 URL 深度改写 import |
+| `web/ausboss/` | 上游 180 个前端模块与 62 篇帮助文档（`docs/`），已按 Feng 的 URL 深度改写 import |
 | `web/ausboss/zh_labels/` | 前端贴中文输入标签的小扩展（`labels.mjs` + `index.js`） |
 | `ausboss/locales/zh/` | 上游自带的中文 `nodeDefs.json`，仅作参考，不参与生成 |
 | `ausboss/example_workflows/` | 上游示例工作流 |

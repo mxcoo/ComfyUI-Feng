@@ -4,7 +4,7 @@
 （升级 SOP + 回归清单 + 排错）。讲原理的正文在 [10-ausboss-port.md](10-ausboss-port.md)，
 这里只记事实与操作。
 
-> 一句话现状：本包移植的是上游 `ComfyUI-AusBoss`，当前对齐 **v2.29.0（commit `c020e53`）**，
+> 一句话现状：本包移植的是上游 `ComfyUI-AusBoss`，当前对齐 **v2.30.0（commit `77a3fe1`）**，
 > 62 个节点、界面与文档全中文、后端报错/日志全中文；下拉框**取值**保持英文（理由见第 6 条）。
 
 ---
@@ -22,6 +22,7 @@
 | 2.24.0 | v2.24.0 | `431941f` | 2026-11-12 | 仅版本元数据（`pyproject.toml` 版本/描述/keywords、`AUSBOSS_JS_VERSION`、CHANGELOG 标题、readme svg）；**代码零变化** | 见本文件所在提交 |
 | 2.26.4 | v2.26.4 | `9e9121a` | 2026-11-17 | 121 个提交：新增 Load Image 节点（第 55 个）、App 模式、Clear VRAM、时间轴改「起点 / 时长 / 终点」三框、H3 Prompt Writer 大扩、前端缓存改启动期白名单、上传 4 GB 上限 | 见本文件所在提交 |
 | 2.29.0 | v2.29.0 | `c020e53` | 2026-11-27 | 176 个提交 / 236 文件：新增 7 个节点（抠图、胶片颗粒、图像工具箱、保留细节、暂停取景、照片相机、强度曲线）、上游自带 i18n 表、Check layout、Load Audio 的 Clean up、LoRA 的 curve 输入、H3 的「整理台词」 | 见本文件所在提交 |
+| 2.30.0 | v2.30.0 | `77a3fe1` | 2026-11-28 | 64 个提交 / 63 文件：节点数不变（62），H3 提示词撰写新增齿轮菜单（插槽范围 + 四项模型提问可改）、点选取遮罩支持 RMBG-3.0、遮罩精修加「细节范围 / 修正阈值」、撤销把节点面上的拖动当独立一步 | 见本文件所在提交 |
 
 两个提交之间的完整差异（`git diff --stat 6008d31..431941f`）：
 
@@ -88,7 +89,7 @@ PY
 
 ---
 
-## 2. 过程记录（2026-11-12 起的三轮同步）
+## 2. 过程记录（2026-11-12 起的四轮同步）
 
 顺序就是实际执行顺序，每步留下「为什么这么做」，方便日后判断哪些是关节、哪些可以重来。
 
@@ -308,6 +309,48 @@ HEAD（`aaf3ae6`）后面还挂 8 个未发版提交，**这次只跟 tag**，�
    行为正确，只是那份表在中文本包里基本用不上；**不要删**，删了 `pad_panel.mjs` / `transform_editor.mjs`
    的 `import { t }` 会崩。
 
+### 2.10 第四轮：对齐 v2.30.0（2026-12-06）
+
+上游从 `c020e53`（2.29.0）走到 `v2.30.0`（`77a3fe1`）累计 **64 个提交、63 个文件、+4437/−325**：
+
+- **节点数不变（62）**，没有新增或删除节点，`NODE_MODULES` 不用动；py 121 → **123**
+  （两个新 helper：`_h3_model_asks.py`、`_h3_swap_reader.py`），
+  前端模块 175 → **180**（`h3_sockets/index.js`、`shared/h3_sockets.mjs`、
+  `shared/h3_writer_gear.mjs`、`shared/h3_writer_gear_math.mjs`、`shared/swap_reading.mjs`），
+  帮助文档仍 62 篇（改了 3 篇），`locales/zh/nodeDefs.json` 仍 61 条，示例工作流无变化。
+- 行为变化：H3 提示词撰写右上角加**齿轮菜单**（插槽只显示在用的 / 全部，加上四项可以改的模型提问：
+  描述新人物、补写接下来的瞬间、听这个地方、整理我的台词；Back to built-in 复原、Reset 全复位；
+  Esc 丢掉输入前会确认，Save 之前会拦下丢了 `{lines}` 这类占位符的措辞）；点选取遮罩的「精细边缘」
+  多了 **RMBG-3.0**（约 14 GB、约 2 秒一张、非商业许可，主体/背景也用它）；遮罩精修加了
+  「细节范围 / 修正阈值」，guided 与 matting 的边缘会跟着图像走，也能单独运行。
+
+这一轮的六个步骤与踩到的坑：
+
+1. **跟着 tag，不跟 HEAD**：`v2.30.0` 之后 `origin/main` 还有 15 个未发版提交，等下一个 tag。
+2. **三方合并**：base = `git archive c020e53 nodes js`、theirs = `git archive v2.30.0 nodes js`，
+   逐文件 `git merge-file -p --marker-size=7`。结果：新增 7、删除 0、冲突 11 ——
+   `_single_copy.py` 取我们这侧，其余（`_fine_edge_helpers.py`、`_h3_cast_helpers.py`、
+   `_h3_prompt_helpers.py`、`_h3_script_helpers.py`、`_h3_tidy_helpers.py`、`_lora_helpers.py`、
+   `_mask_helpers.py`、`node_h3_prompt_writer.py`、`node_mask_by_touch.py`、`node_refine_mask.py`）
+   全取上游侧，中文随后统一重译。
+3. **版本号三处仍要一起改**，但 `ausboss/zh/nodes.json` 的 `pack_version` 是
+   `tools/_ausboss_zh_build.py:163` 从 **`tools/_ausboss_extracted.json` 的缓存**里取的
+   （源头是 `tools/ausboss_zh_extract.py:97` 的 `package.PACK_VERSION`）。只改 `_version.py` 就 build，
+   `pack_version` 会留在旧版本上 —— 必须**先 `ausboss_zh_extract.py`、再 `_ausboss_zh_build.py`**。
+4. **上游文档路径是 `js/docs/`**（`docs/` 下只有 `live_testing.md`）。核对文档结构时
+   `git show v2.30.0:js/docs/<file>.md`，用 `docs/` 会拿到空内容、结构计数全 0。
+5. **本仓没有 `ausboss/assets/` 目录**（历轮都没搬），上游这次改了 `assets/readme/release.svg`，
+   跳过即可，不要为它新建目录。
+6. **新增文件全是未跟踪状态**，`git add` 时别漏：两个 py helper 与五个前端模块
+   （`h3_sockets/index.js`、`shared/h3_sockets.mjs`、`shared/h3_writer_gear.mjs`、
+   `shared/h3_writer_gear_math.mjs`、`shared/swap_reading.mjs`），漏了就是界面报
+   `Cannot find module`。
+
+校验：`check_ausboss.py` 全绿（编译 127 个 py、加载 62 节点、中文覆盖 62 节点的输入与选项、
+前端 180 文件、帮助文档 62 篇、版本 2.30.0、123 个文件无 f-string 双花括号）；`check_all.py` 三项全通过；
+`check_ausboss_upstream.py /tmp/up2 v2.30.0` 报「节点文件集一致 123 个 py、结构差异只在预期的文件里
+（`_frontend_cache.py`、`_media_helpers.py`、`_single_copy.py`）、f-string 插值表达式与上游一致」。
+
 ---
 
 ## 3. 升级 SOP（上游发新版时照着做）
@@ -420,7 +463,7 @@ grep -rnE "(===|!==|\.includes\(|setValue\()[^;]*['\"][^'\"]*[\x{4e00}-\x{9fff}]
   真要顺得重写句子结构，代价大于收益。
 - **`ausboss/assets/`（18M readme gif）与 `tests/`（4.8M）没有搬**：不参与运行，
   需要时从上游单独取。
-- **`ausboss/locales/zh/nodeDefs.json`**（上游自带 53 条中文）保留在包里作参考，
-  **不参与**本包的汉化生成（我们自己覆盖 365 个输入，比上游的 321 个更全）。
+- **`ausboss/locales/zh/nodeDefs.json`**（上游自带 61 条中文）保留在包里作参考，
+  **不参与**本包的汉化生成（我们自己覆盖 62 个节点的 449 个输入、282 个下拉选项，比上游更全）。
 - **沙箱没有 ComfyUI，也没有浏览器**：`check_load.py` 在沙箱会跳过；节点的实际渲染
   （中文标签是否贴到 socket 上、帮助卡是否展开正常）必须在真机浏览器里确认。

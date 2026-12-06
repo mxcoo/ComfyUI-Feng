@@ -10,11 +10,13 @@ import { app } from "../../../../scripts/app.js";
 import { chainCallback, notifyAusbossChange } from "../shared/index.mjs";
 import { formatWidgetVisibility } from "../shared/save_video_formats.mjs";
 import { hideInputsInDef } from "../shared/widget_visibility.mjs";
-import { castChips } from "../shared/h3_cast_chips.mjs";
+import { castChipNames, castChips } from "../shared/h3_cast_chips.mjs";
 import { FULL, fullPromptBox, isEdited, promptTab, promptTabs, simpleEditedNote } from "../shared/h3_full_prompt.mjs";
 import { cameraChoiceLabel, clipSetsDuration } from "../shared/h3_duration.mjs";
 import { loadImagePreview, loadImageStrip } from "../shared/load_image_strip.mjs";
 import { momentStrip } from "../shared/moment_strip.mjs";
+import { writerGear } from "../shared/h3_writer_gear.mjs";
+import { swapReading, swapReadingFolded, swapReadingOpen, swapReadingShows } from "../shared/swap_reading.mjs";
 import { mountWidgetCard } from "../shared/widget_card.mjs";
 import { copiesGrain, grainFromLinked } from "../shared/grain_auto.mjs";
 import { FONT_UI, THEME } from "../shared/theme.mjs";
@@ -275,19 +277,24 @@ const CARDS = {
     // A workflow saved by a 1.x release holds the preview panel's own empty
     // value where preview now sits; it loads on, the node's default. One
     // saved by 2.x before Max hole size existed holds the card's there; it
-    // loads 0, no limit, as the node ran then.
-    resetUnknown: { preview: true, max_hole_size: 0 },
+    // loads 0, no limit, as the node ran then. detail_range and fix_threshold
+    // came later still; older saves hold the card's value there.
+    resetUnknown: { preview: true, max_hole_size: 0, detail_range: 12, fix_threshold: 0.01 },
     rows: [
-      { widget: "expand", label: "扩张", suffix: "px" },
-      { widget: "blur", label: "模糊" },
+      { widget: "expand", label: "Expand", suffix: "px" },
+      { widget: "blur", label: "Blur" },
       { group: "advanced", label: "更多" },
-      { widget: "fill_holes", label: "填充空洞", group: "advanced" },
-      { widget: "max_hole_size", label: "最大空洞", suffix: "%", group: "advanced",
-        mute: (values) => values.fill_holes !== true, muteTitle: "仅在开启「填充空洞」时生效。" },
-      { widget: "smooth", label: "平滑", suffix: "px", group: "advanced" },
-      { widget: "black_point", label: "黑点", group: "advanced" },
-      { widget: "white_point", label: "白点", group: "advanced" },
-      { widget: "edge_refine", label: "边", kind: "segment", labels: { "guided filter": "guided" }, group: "advanced" },
+      { widget: "fill_holes", label: "填补空洞", group: "advanced" },
+      { widget: "max_hole_size", label: "最大空洞尺寸", suffix: "%", group: "advanced",
+        mute: (values) => values.fill_holes !== true, muteTitle: "只在「填补空洞」开着时生效。" },
+      { widget: "smooth", label: "Smooth", suffix: "px", group: "advanced" },
+      { widget: "black_point", label: "黑场", group: "advanced" },
+      { widget: "white_point", label: "白场", group: "advanced" },
+      { widget: "edge_refine", label: "Edge", kind: "segment", labels: { "guided filter": "guided" }, group: "advanced" },
+      { widget: "detail_range", label: "细节范围", group: "advanced",
+        mute: (values) => values.edge_refine === "off", muteTitle: "只在「边缘」开着时生效。" },
+      { widget: "fix_threshold", label: "修正阈值", group: "advanced",
+        mute: (values) => values.edge_refine !== "matting", muteTitle: "只在「边缘」为「抠像」时生效。" },
     ],
   },
   // The settings of Image Folder. Its gallery (js/image_folder) sits under
@@ -445,9 +452,11 @@ const CARDS = {
   // sockets, and each picture's job sits under the words.
   AUSBOSS_NODES_H3PromptWriter: {
     minWidth: 420,
-    hide: ["job_1", "job_2", "job_3", "job_4", "video_job", "full_prompt"],
-    socketless: ["job_1", "job_2", "job_3", "job_4", "video_job", "full_prompt"],
-    resetUnknown: { sound: "", music: "", clip_sound: false, full_prompt: "", tidy: false },
+    hide: ["job_1", "job_2", "job_3", "job_4", "video_job", "full_prompt", "model_asks"],
+    socketless: ["job_1", "job_2", "job_3", "job_4", "video_job", "full_prompt", "model_asks"],
+    resetUnknown: { sound: "", music: "", clip_sound: false, full_prompt: "", tidy: false, model_asks: "" },
+    // The gear: which sockets show, and what the model on clip is asked.
+    corner: writerGear,
     rows: [
       // Simple is the card as it always was; Full prompt shows the prompt the
       // node wrote and sends an edit made there instead (js/shared/h3_full_prompt.mjs).
@@ -461,19 +470,23 @@ const CARDS = {
         widget: "script", kind: "textarea", height: 118, grow: true,
         placeholder: "写清楚发生什么，每件事一行。图片 1 是 @1。空一行表示切到新场景。\n\n换人：留空，或写清谁上。想要新造型可单独写一行：@1 看起来像金发、穿黑色卫衣的女人。",
       },
-      { panel: momentStrip, height: 76, when: (values, node) => promptTab(node) !== FULL },
-      { widget: "sound", label: "声音", placeholder: "窗上的雨声", when: (values, node) => promptTab(node) !== FULL },
-      { widget: "music", label: "音乐", placeholder: "舒缓钢琴：加了音乐会更响", when: (values, node) => promptTab(node) !== FULL },
+      { panel: momentStrip, height: 76, when: (values, node) => promptTab(node) !== FULL && !swapReadingShows(values, node) },
+      // A swap shows how its lines were read instead: the cast H3 gets, or plain words.
+      { panel: swapReadingFolded, height: 44, when: (values, node) => promptTab(node) !== FULL && swapReadingShows(values, node) && !swapReadingOpen(node) },
+      { panel: swapReading, height: 150, when: (values, node) => promptTab(node) !== FULL && swapReadingShows(values, node) && swapReadingOpen(node) },
+      { widget: "sound", label: "声音", placeholder: "（例如雨点打在窗上的声音）", when: (values, node) => promptTab(node) !== FULL },
+      { widget: "music", label: "音乐", placeholder: "（例如慢节奏的钢琴）", when: (values, node) => promptTab(node) !== FULL },
       { section: "图片与设置" },
-      { panel: castChips, height: 30 },
-      { widget: "seconds", label: "秒数", suffix: "s", readOnlyText: (node, values) => clipSetsDuration(node, values) ? "取自片段" : "", readOnlyTitle: "这个视频任务使用传入的片段，所以不使用“长度”。" },
+      // The row is there once a picture or a video is plugged in.
+      { panel: castChips, height: 30, when: (values, node) => castChipNames(node).length > 0 },
+      { widget: "seconds", label: "时长", suffix: "s", readOnlyText: (node, values) => clipSetsDuration(node, values) ? "来自片段" : "", readOnlyTitle: "这个视频任务用的是接进来的片段，所以「时长」不起作用。" },
       { widget: "camera", label: "机位", kind: "select", labels: cameraChoiceLabel },
       { widget: "look", label: "外观", kind: "select" },
       { group: "more", label: "更多" },
       { widget: "song_start", label: "歌曲起点", suffix: "s", decimals: 1, trimZeros: true, group: "more" },
-      { widget: "cut_on_beat", label: "时刻对齐节拍", group: "more" },
+      { widget: "cut_on_beat", label: "按节拍切", group: "more" },
       { widget: "language", label: "语言", group: "more" },
-      { widget: "clip_sound", label: "素材自带声音", group: "more" },
+      { widget: "clip_sound", label: "片段原声", group: "more" },
       { widget: "tidy", label: "整理我的台词", group: "more" },
     ],
   },
@@ -672,6 +685,14 @@ app.registerExtension({
         return { widget };
       },
     };
+  },
+  // R (refresh model lists) gives a choice new options after the cards
+  // were drawn: each card draws again, so a new model file gets its button.
+  async refreshComboInNodes() {
+    const root = app.rootGraph ?? app.graph;
+    for (const graph of [root, ...(root?.subgraphs?.values?.() ?? [])]) {
+      for (const node of graph?._nodes ?? []) node.__ausbossCard?.refresh?.();
+    }
   },
   beforeRegisterNodeDef(nodeType, nodeData) {
     const config = CARDS[nodeData?.name];

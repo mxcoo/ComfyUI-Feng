@@ -15,5 +15,9 @@
  "[AusBoss] Stitch Inpaint：⟦0⟧": "[AusBoss] 局部重绘拼接：⟦0⟧",
  "[AusBoss] ⟦0⟧": "[AusBoss] ⟦0⟧",
  "⟦0⟧ expected a MASK.": "⟦0⟧ 需要一个 MASK。",
- "⟦0⟧: the inputs have ⟦1⟧ frames. Give them the same number of frames, or one frame.": "⟦0⟧：几个输入的帧数不一样（⟦1⟧ 帧）。要么都给一样的帧数，要么只给一帧。"
+ "⟦0⟧: the inputs have ⟦1⟧ frames. Give them the same number of frames, or one frame.": "⟦0⟧：几个输入的帧数不一样（⟦1⟧ 帧）。要么都给一样的帧数，要么只给一帧。",
+ "Describe Picture ⟦0⟧ once, in one looks like line.": "Picture ⟦0⟧ 只描述一次，写成一条 looks like 行。",
+ "Picture ⟦0⟧ is not connected. Connect the new person's picture or remove its looks like line.": "Picture ⟦0⟧ 没有接入，请接上新人物的图片，或删掉它的 looks like 行。",
+ "Picture ⟦0⟧ must be a person or character sheet for a swap's looks like line.": "换人的 looks like 行要求 Picture ⟦0⟧ 是人物图或角色设定图。",
+ "Say what Picture ⟦0⟧'s person looks like, or remove its looks like line.": "说清 Picture ⟦0⟧ 里的人长什么样，或者删掉它的 looks like 行。"
 }
