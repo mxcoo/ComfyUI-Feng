@@ -16,6 +16,8 @@ except Exception:  # scipy is optional; the torch fallback below covers it.
     _scipy_fill_holes = None
     _scipy_label = None
 
+_HOLE_CONNECTIVITY = ((1, 1, 1),) * 3
+
 
 # Core Load Image returns a 64x64 mask of zeros when the picture has no
 # painted mask (no alpha channel), whatever the picture's own size. Picking
@@ -54,7 +56,9 @@ def _as_bhw(mask: torch.Tensor) -> torch.Tensor:
     if isinstance(mask, torch.Tensor) and mask.ndim == 2:
         mask = mask.unsqueeze(0)
     if not isinstance(mask, torch.Tensor) or mask.ndim != 3:
-        raise ValueError("Mask Refine 需要 BHW 的 MASK。")
+        raise ValueError("遮罩精修需要 BHW 的 MASK。")
+    if mask.shape[0] == 0:
+        raise ValueError("遮罩精修至少需要一张遮罩；遮罩批次为空。")
     return mask.float().clamp(0.0, 1.0)
 
 
@@ -217,7 +221,8 @@ def _fill_small_holes(solid: torch.Tensor, limit: float) -> torch.Tensor:
         raise_if_interrupted()
         if _scipy_fill_holes is not None:
             array = layer.cpu().numpy()
-            labels, _count = _scipy_label(_scipy_fill_holes(array) & ~array)
+            holes = _scipy_fill_holes(array, structure=_HOLE_CONNECTIVITY) & ~array
+            labels, _count = _scipy_label(holes, structure=_HOLE_CONNECTIVITY)
             labels = torch.from_numpy(labels).long()
             small = torch.bincount(labels.reshape(-1)) <= limit
             small[0] = False  # label 0 is everything that is not a hole
@@ -242,11 +247,94 @@ def fill_mask_holes(mask: torch.Tensor, max_hole_size: float = 0.0) -> torch.Ten
         filled = _fill_small_holes(solid, limit)
     elif _scipy_fill_holes is not None:
         filled = torch.stack(
-            [torch.from_numpy(_scipy_fill_holes(layer.cpu().numpy())) for layer in solid]
+            [torch.from_numpy(_scipy_fill_holes(layer.cpu().numpy(), structure=_HOLE_CONNECTIVITY)) for layer in solid]
         ).to(mask.device)
     else:
         filled = _torch_fill_holes(solid)
     return torch.maximum(mask, filled.to(mask.dtype))
+
+
+def _island_areas(solid: torch.Tensor) -> torch.Tensor:
+    """Each pixel's island size in pixels (8-connected), 0 off the islands, for one HW frame."""
+    if _scipy_label is not None:
+        labels, _count = _scipy_label(solid.cpu().numpy(), structure=[[1, 1, 1], [1, 1, 1], [1, 1, 1]])
+        labels = torch.from_numpy(labels).long()
+        sizes = torch.bincount(labels.reshape(-1))
+        sizes[0] = 0
+        return sizes[labels].to(solid.device)
+    return _torch_hole_areas(solid.cpu()).to(solid.device)
+
+
+def remove_specks(mask: torch.Tensor, max_speck_size: float = 0.0) -> torch.Tensor:
+    """Drop the loose bits of the mask up to max_speck_size percent of the
+    frame's area: every separate island at or under that size goes, with the
+    faint pixels around it. 0 (or anything that is not a number) keeps
+    everything; 100 drops every island."""
+    percent = float(max_speck_size)
+    if not math.isfinite(percent) or percent <= 0.0:
+        return mask
+    limit = min(percent, 100.0) / 100.0 * mask.shape[-2] * mask.shape[-1]
+    frames = []
+    for layer in mask:
+        raise_if_interrupted()
+        solid = layer >= 0.5
+        speck = solid & (_island_areas(solid) <= limit)
+        if not bool(speck.any()):
+            frames.append(layer)
+            continue
+        # The faint rim just round a speck goes with it.
+        rim = (grow_shrink_mask(speck.to(layer.dtype).unsqueeze(0), 2)[0] > 0) & ~solid
+        frames.append(torch.where(speck | rim, torch.zeros_like(layer), layer))
+    return torch.stack(frames)
+
+
+def close_gaps(mask: torch.Tensor, pixels: int) -> torch.Tensor:
+    """Join parts that nearly touch and close cracks up to about twice
+    `pixels` wide: grow by `pixels`, then shrink back by as much. Outlines
+    with no gap nearby end where they were."""
+    steps = max(0, int(pixels))
+    if steps == 0:
+        return mask
+    # Room round the frame, so a part near the edge is not glued to it: the
+    # shrink takes nothing from the frame's own edge.
+    padded = functional.pad(mask, (steps, steps, steps, steps))
+    closed = grow_shrink_mask(grow_shrink_mask(padded, steps), -steps)
+    return closed[:, steps:-steps, steps:-steps].contiguous()
+
+
+def grow_in_time(mask: torch.Tensor, frames: int) -> torch.Tensor:
+    """Each frame also takes the mask of the `frames` frames before and after
+    it (the most of them at each pixel). The first and last frames use the
+    neighbours they have."""
+    steps = max(0, int(frames))
+    if steps == 0 or mask.shape[0] < 2:
+        return mask
+    return _running_max(mask, min(steps, mask.shape[0] - 1), 0)
+
+
+def smooth_in_time(mask: torch.Tensor, frames: int) -> torch.Tensor:
+    """Each frame becomes the average of itself and the `frames` frames
+    before and after it. The first and last frames average the neighbours
+    they have."""
+    steps = max(0, int(frames))
+    count = mask.shape[0]
+    if steps == 0 or count < 2:
+        return mask
+    # One running sum of the frames in reach, a frame at a time, so a long
+    # clip needs one extra frame of memory, not a copy of the whole clip.
+    out = torch.empty_like(mask)
+    window = torch.zeros(mask.shape[1:], dtype=torch.float32, device=mask.device)
+    first, last = 0, -1
+    for index in range(count):
+        raise_if_interrupted()
+        while last < min(count - 1, index + steps):
+            last += 1
+            window += mask[last].float()
+        while first < index - steps:
+            window -= mask[first].float()
+            first += 1
+        out[index] = (window / (last - first + 1)).clamp(0.0, 1.0).to(mask.dtype)
+    return out
 
 
 def blur_mask(mask: torch.Tensor, sigma: float) -> torch.Tensor:
@@ -491,14 +579,21 @@ def refine_mask(
     max_hole_size: float = 0.0,
     detail_range: int = 12,
     fix_threshold: float = 0.01,
+    remove_specks_size: float = 0.0,
+    close_gaps_px: int = 0,
+    grow_frames: int = 0,
+    smooth_frames: int = 0,
 ) -> tuple[torch.Tensor, torch.Tensor]:
-    """Expand, fill holes, smooth, feather, edge-refine, then remap levels.
+    """Close gaps, remove specks, expand, fill holes, smooth, grow in time,
+    feather, smooth in time, edge-refine, then remap levels.
 
     max_hole_size limits fill holes to holes up to that percent of the
     frame's area; 0 (the default) fills every hole, as before it existed.
     detail_range and fix_threshold tune the edge_refine pass: detail_range sets
     the guided-filter window and the matting unknown-band width, fix_threshold
     is the lower trimap threshold for matting (higher trims the mask inward).
+    The four steps added later (close_gaps_px, remove_specks_size,
+    grow_frames, smooth_frames) are off at 0, their default.
     """
     if edge_refine not in EDGE_REFINE_MODES:
         raise ValueError(f"Mask Refine 的 edge_refine 只能是 {EDGE_REFINE_MODES} 之一，不能是 '{edge_refine}'。")
@@ -512,11 +607,15 @@ def refine_mask(
         and is_unpainted_mask(refined)
     ):
         raise ValueError(NO_MASK_PAINTED)
+    refined = close_gaps(refined, close_gaps_px)
+    refined = remove_specks(refined, remove_specks_size)
     refined = grow_shrink_mask(refined, expand)
     if fill_holes:
         refined = fill_mask_holes(refined, max_hole_size)
     refined = smooth_mask(refined, int(smooth))
+    refined = grow_in_time(refined, grow_frames)
     refined = blur_mask(refined, blur).clamp(0.0, 1.0)
+    refined = smooth_in_time(refined, smooth_frames)
     if edge_refine == "guided filter":
         refined = guided_filter_refine(refined, guide_image, detail_range)
     elif edge_refine == "matting":
@@ -528,11 +627,15 @@ def refine_mask(
 __all__ = [
     "EDGE_REFINE_MODES",
     "blur_mask",
+    "close_gaps",
     "fill_mask_holes",
+    "grow_in_time",
     "grow_shrink_mask",
     "guided_filter_refine",
     "matting_refine",
     "refine_mask",
     "remap_mask",
+    "remove_specks",
+    "smooth_in_time",
     "smooth_mask",
 ]

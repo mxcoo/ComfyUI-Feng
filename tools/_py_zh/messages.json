@@ -26,10 +26,26 @@
    "kind": "raise"
   },
   {
+   "text": "Image Resize 需要 BHW 格式的 MASK。",
+   "sites": [
+    "ausboss/nodes/_resize_helpers.py:282",
+    "ausboss/nodes/_resize_helpers.py:315"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "Krea 2 参考图至少需要一张图像；图像批次为空。",
+   "sites": [
+    "ausboss/nodes/_krea2_helpers.py:61",
+    "ausboss/nodes/_krea2_helpers.py:97"
+   ],
+   "kind": "raise"
+  },
+  {
    "text": "Krea 2 参考图需要 BHWC 格式的 IMAGE 批次。",
    "sites": [
     "ausboss/nodes/_krea2_helpers.py:59",
-    "ausboss/nodes/_krea2_helpers.py:93"
+    "ausboss/nodes/_krea2_helpers.py:95"
    ],
    "kind": "raise"
   },
@@ -44,8 +60,8 @@
   {
    "text": "Stitch Inpaint 需要 Crop For Inpaint、Load Image + Pad 或 Crop + Rotate + Pad 节点提供的拼接器。",
    "sites": [
-    "ausboss/nodes/_inpaint_crop_helpers.py:668",
-    "ausboss/nodes/_inpaint_crop_helpers.py:1209"
+    "ausboss/nodes/_inpaint_crop_helpers.py:681",
+    "ausboss/nodes/_inpaint_crop_helpers.py:1224"
    ],
    "kind": "raise"
   },
@@ -53,7 +69,15 @@
    "text": "Transform 的源文件里没有可解码的帧。",
    "sites": [
     "ausboss/nodes/_transform_engine.py:402",
-    "ausboss/nodes/_transform_engine.py:477"
+    "ausboss/nodes/_transform_engine.py:505"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "Upscale expected a BHWC IMAGE batch.",
+   "sites": [
+    "ausboss/nodes/_upscale_classic.py:54",
+    "ausboss/nodes/node_upscale.py:259"
    ],
    "kind": "raise"
   },
@@ -90,6 +114,13 @@
    "kind": "raise"
   },
   {
+   "text": "A patch starts inside the picture.",
+   "sites": [
+    "ausboss/nodes/_upscale_store.py:121"
+   ],
+   "kind": "raise"
+  },
+  {
    "text": "Align Image 需要 BHWC 格式的 IMAGE 批次。",
    "sites": [
     "ausboss/nodes/_align_helpers.py:144"
@@ -111,9 +142,16 @@
    "kind": "raise"
   },
   {
+   "text": "Color Match 至少需要一张图像与一张参考图；图像批次为空。",
+   "sites": [
+    "ausboss/nodes/_color_helpers.py:412"
+   ],
+   "kind": "raise"
+  },
+  {
    "text": "Color Match 需要 BHW 格式的 MASK。",
    "sites": [
-    "ausboss/nodes/_color_helpers.py:425"
+    "ausboss/nodes/_color_helpers.py:427"
    ],
    "kind": "raise"
   },
@@ -167,6 +205,27 @@
    "kind": "raise"
   },
   {
+   "text": "Follow Paste needs the follow output of Follow Crop.",
+   "sites": [
+    "ausboss/nodes/node_follow_crop.py:244"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "Follow Video Latent makes one video at a time: set the latent's batch size to 1.",
+   "sites": [
+    "ausboss/nodes/node_follow_video_latent.py:153"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "Follow Video Latent works on a MiniMax H3 audio and video latent.",
+   "sites": [
+    "ausboss/nodes/node_follow_video_latent.py:150"
+   ],
+   "kind": "raise"
+  },
+  {
    "text": "Frame Interpolate 收到的帧里有非有限数值。",
    "sites": [
     "ausboss/nodes/_interpolate_helpers.py:460"
@@ -191,6 +250,13 @@
    "text": "Frame Interpolate 需要 RGB 帧。",
    "sites": [
     "ausboss/nodes/_interpolate_helpers.py:458"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "H3 Upscale Latent: the audio VAE returned no sound for that clip.",
+   "sites": [
+    "ausboss/nodes/_h3_upscale_helpers.py:231"
    ],
    "kind": "raise"
   },
@@ -239,7 +305,7 @@
   {
    "text": "Image Resize 不能重采样出零尺寸的输出。",
    "sites": [
-    "ausboss/nodes/_resize_helpers.py:233"
+    "ausboss/nodes/_resize_helpers.py:235"
    ],
    "kind": "raise"
   },
@@ -258,16 +324,23 @@
    "kind": "raise"
   },
   {
-   "text": "Image Resize 需要 BHW 格式的 MASK。",
+   "text": "Image Resize 至少需要一张图像；图像批次为空。",
    "sites": [
-    "ausboss/nodes/_resize_helpers.py:304"
+    "ausboss/nodes/_resize_helpers.py:279"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "Image Resize 至少需要一张遮罩；遮罩批次为空。",
+   "sites": [
+    "ausboss/nodes/_resize_helpers.py:284"
    ],
    "kind": "raise"
   },
   {
    "text": "Image Resize 需要 BHWC 格式的 IMAGE 批次。",
    "sites": [
-    "ausboss/nodes/_resize_helpers.py:275"
+    "ausboss/nodes/_resize_helpers.py:277"
    ],
    "kind": "raise"
   },
@@ -279,6 +352,13 @@
    "kind": "raise"
   },
   {
+   "text": "Image Resize：遮罩批次必须只有一张，或与图像批次大小一致。",
+   "sites": [
+    "ausboss/nodes/_resize_helpers.py:286"
+   ],
+   "kind": "raise"
+  },
+  {
    "text": "Image Size 需要 BHWC 格式的 IMAGE 批次。",
    "sites": [
     "ausboss/nodes/node_image_size.py:51"
@@ -286,16 +366,23 @@
    "kind": "raise"
   },
   {
+   "text": "Krea 2 参考至少需要一张遮罩；遮罩批次为空。",
+   "sites": [
+    "ausboss/nodes/_krea2_helpers.py:109"
+   ],
+   "kind": "raise"
+  },
+  {
    "text": "Krea 2 参考遮罩需要 HW 或 BHW 格式的 MASK。",
    "sites": [
-    "ausboss/nodes/_krea2_helpers.py:103"
+    "ausboss/nodes/_krea2_helpers.py:107"
    ],
    "kind": "raise"
   },
   {
    "text": "Krea 2 参考遮罩需要 MASK 张量。",
    "sites": [
-    "ausboss/nodes/_krea2_helpers.py:95"
+    "ausboss/nodes/_krea2_helpers.py:99"
    ],
    "kind": "raise"
   },
@@ -372,7 +459,7 @@
   {
    "text": "Load Image + Pad：source_image 必须是 BHWC 的 IMAGE 批次。",
    "sites": [
-    "ausboss/nodes/node_load_image_pad.py:58"
+    "ausboss/nodes/node_load_image_pad.py:88"
    ],
    "kind": "raise"
   },
@@ -384,23 +471,16 @@
    "kind": "raise"
   },
   {
-   "text": "Mask Refine 需要 BHW 的 MASK。",
-   "sites": [
-    "ausboss/nodes/_mask_helpers.py:57"
-   ],
-   "kind": "raise"
-  },
-  {
    "text": "Mask Refine 需要 BHWC 的 RGB IMAGE 批次作为 guide_image。",
    "sites": [
-    "ausboss/nodes/_mask_helpers.py:352"
+    "ausboss/nodes/_mask_helpers.py:440"
    ],
    "kind": "raise"
   },
   {
    "text": "Mask Refine 需要整批遮罩共用一帧引导帧，或每张遮罩各一帧。",
    "sites": [
-    "ausboss/nodes/_mask_helpers.py:357"
+    "ausboss/nodes/_mask_helpers.py:445"
    ],
    "kind": "raise"
   },
@@ -485,6 +565,13 @@
    "text": "RMBG-3.0 返回的不是一张图片",
    "sites": [
     "ausboss/nodes/_fine_edge_helpers.py:344"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "Realign to Source needs at least one edited image and one source image; an image batch is empty.",
+   "sites": [
+    "ausboss/nodes/node_realign_to_source.py:163"
    ],
    "kind": "raise"
   },
@@ -580,44 +667,58 @@
    "kind": "raise"
   },
   {
+   "text": "Save Video expected a BHWC IMAGE batch.",
+   "sites": [
+    "ausboss/nodes/_video_save_helpers.py:418"
+   ],
+   "kind": "raise"
+  },
+  {
    "text": "Save Video 的 video 输入需要 ComfyUI 核心的 VIDEO 对象。",
    "sites": [
-    "ausboss/nodes/_video_save_helpers.py:161"
+    "ausboss/nodes/_video_save_helpers.py:163"
    ],
    "kind": "raise"
   },
   {
    "text": "Save Video 运行时需要 ComfyUI 的 folder_paths。",
    "sites": [
-    "ausboss/nodes/node_save_video.py:208"
+    "ausboss/nodes/node_save_video.py:267"
    ],
    "kind": "raise"
   },
   {
    "text": "Save Video 需要 BHWC 的 IMAGE 批次。",
    "sites": [
-    "ausboss/nodes/_video_save_helpers.py:304"
+    "ausboss/nodes/_video_save_helpers.py:308"
    ],
    "kind": "raise"
   },
   {
    "text": "Save Video 需要大于零的 fps。",
    "sites": [
-    "ausboss/nodes/_video_save_helpers.py:123"
+    "ausboss/nodes/_video_save_helpers.py:125"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "Save Video: connect either a frames batch or a video to encode.",
+   "sites": [
+    "ausboss/nodes/node_save_video.py:351"
    ],
    "kind": "raise"
   },
   {
    "text": "Save Video：接入帧批次或一个视频来编码。",
    "sites": [
-    "ausboss/nodes/node_save_video.py:228"
+    "ausboss/nodes/node_save_video.py:293"
    ],
    "kind": "raise"
   },
   {
    "text": "Save Video：接入的视频不含帧。",
    "sites": [
-    "ausboss/nodes/_video_save_helpers.py:165"
+    "ausboss/nodes/_video_save_helpers.py:167"
    ],
    "kind": "raise"
   },
@@ -664,9 +765,30 @@
    "kind": "raise"
   },
   {
+   "text": "That tab has no result.",
+   "sites": [
+    "ausboss/nodes/_upscale_store.py:128"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "The mask is empty in every frame (nothing in it is at least half white): nothing to follow.",
+   "sites": [
+    "ausboss/nodes/_follow_crop_helpers.py:227"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "This comparison is no longer held. Run the node again.",
+   "sites": [
+    "ausboss/nodes/_upscale_store.py:125"
+   ],
+   "kind": "raise"
+  },
+  {
    "text": "Tiled Upscale Stitch 需要 Tiled Upscale 🆎 提供的拼接器。",
    "sites": [
-    "ausboss/nodes/node_tiled_upscale.py:349"
+    "ausboss/nodes/node_tiled_upscale.py:351"
    ],
    "kind": "raise"
   },
@@ -723,6 +845,27 @@
    "text": "Transform：输入 `source_mask` 必须是尺寸与图像批次一致的 BHW。",
    "sites": [
     "ausboss/nodes/_transform_engine.py:424"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "Video Pieces needs a clip: an IMAGE batch with at least one frame.",
+   "sites": [
+    "ausboss/nodes/node_video_pieces.py:61"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "Video Pieces needs your clip: wire its frames to images, or the loader's clip_settings.",
+   "sites": [
+    "ausboss/nodes/node_video_pieces.py:59"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "Video Pieces: the clip has no frames.",
+   "sites": [
+    "ausboss/nodes/node_video_pieces.py:66"
    ],
    "kind": "raise"
   },
@@ -799,7 +942,7 @@
   {
    "text": "[AusBoss] Mask by Touch：SAM 3 已从显存卸载。",
    "sites": [
-    "ausboss/nodes/node_mask_by_touch.py:1240"
+    "ausboss/nodes/node_mask_by_touch.py:1494"
    ],
    "kind": "log"
   },
@@ -867,9 +1010,23 @@
    "kind": "raise"
   },
   {
+   "text": "which must be a or b.",
+   "sites": [
+    "ausboss/nodes/_upscale_store.py:117"
+   ],
+   "kind": "raise"
+  },
+  {
    "text": "words 必须是列表。",
    "sites": [
     "ausboss/nodes/_lora_helpers.py:1119"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "不能重采样空的图像或遮罩批次。",
+   "sites": [
+    "ausboss/nodes/_resize_helpers.py:228"
    ],
    "kind": "raise"
   },
@@ -897,14 +1054,14 @@
   {
    "text": "删掉 \"keep the clip's clothes\" 或 looks like 那一行，这条外观提示会覆盖整个外观。",
    "sites": [
-    "ausboss/nodes/_h3_prompt_helpers.py:350"
+    "ausboss/nodes/_h3_prompt_helpers.py:353"
    ],
    "kind": "raise"
   },
   {
    "text": "固定帧数必须在 0 到 100000 之间。",
    "sites": [
-    "ausboss/nodes/node_video_crop_rotate_pad_clip.py:322"
+    "ausboss/nodes/node_video_crop_rotate_pad_clip.py:385"
    ],
    "kind": "raise"
   },
@@ -960,7 +1117,7 @@
   {
    "text": "找不到 ComfyUI 的临时目录。",
    "sites": [
-    "ausboss/nodes/node_mask_by_touch.py:1120"
+    "ausboss/nodes/node_mask_by_touch.py:1368"
    ],
    "kind": "raise"
   },
@@ -981,14 +1138,14 @@
   {
    "text": "检测器返回的不是与图片同尺寸的单个遮罩",
    "sites": [
-    "ausboss/nodes/node_mask_by_touch.py:527"
+    "ausboss/nodes/node_mask_by_touch.py:612"
    ],
    "kind": "raise"
   },
   {
    "text": "检测器返回的遮罩不是每个匹配项各一个",
    "sites": [
-    "ausboss/nodes/node_mask_by_touch.py:541"
+    "ausboss/nodes/node_mask_by_touch.py:626"
    ],
    "kind": "raise"
   },
@@ -1002,7 +1159,7 @@
   {
    "text": "源文件解码出的帧数不足以填满 Fixed frames，请减少请求的长度。",
    "sites": [
-    "ausboss/nodes/node_video_crop_rotate_pad_clip.py:348"
+    "ausboss/nodes/node_video_crop_rotate_pad_clip.py:412"
    ],
    "kind": "raise"
   },
@@ -1080,6 +1237,20 @@
    "text": "选中的图片不含可解码的帧。",
    "sites": [
     "ausboss/nodes/_media_helpers.py:303"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "遮罩精修至少需要一张遮罩；遮罩批次为空。",
+   "sites": [
+    "ausboss/nodes/_mask_helpers.py:61"
+   ],
+   "kind": "raise"
+  },
+  {
+   "text": "遮罩精修需要 BHW 的 MASK。",
+   "sites": [
+    "ausboss/nodes/_mask_helpers.py:59"
    ],
    "kind": "raise"
   }

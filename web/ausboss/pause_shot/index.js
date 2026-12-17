@@ -28,7 +28,7 @@ function ensureCss() {
   const style = document.createElement("style");
   style.id = "ausboss-pause-shot-css";
   style.textContent = `
-.ausboss-pshot{box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;gap:6px;width:100%;height:100%;padding:6px 8px 8px;background:${T.card};border-radius:${RADIUS_CONTROL}px;font:400 12px/1.3 ${FONT_UI};color:${T.inkSoft}}
+.ausboss-pshot{box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;gap:6px;width:100%;height:100%;padding:6px 8px 8px;background:${T.card};border-radius:${RADIUS_CONTROL}px;font:400 12px/1 ${FONT_UI};color:${T.inkSoft}}
 .ausboss-pshot-hint{${HINT_TYPE}}
 .ausboss-pshot.waiting .ausboss-pshot-hint{color:${T.brandInk}}
 .ausboss-pshot-row{display:flex;gap:6px;justify-content:flex-end}

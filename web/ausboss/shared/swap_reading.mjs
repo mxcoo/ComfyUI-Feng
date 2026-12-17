@@ -11,7 +11,7 @@ import { castLines, castPieces, readLines, wiredJobs } from "./moment_strip_math
 import { FONT_UI, THEME } from "./theme.mjs";
 
 const CSS_ID = "ausboss-swap-reading-css";
-const SWAP_JOB = "swap the person";
+const SWAP_JOB = "换人物";
 const VIEW = "ausboss_read_view"; // the picked view, kept on the node
 const OPEN = "ausboss_read_open"; // unfolded, kept on the node; folded by default
 const WAIT = 200; // Lets someone finish a word before asking.

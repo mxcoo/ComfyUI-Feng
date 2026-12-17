@@ -9,7 +9,7 @@
 // Tone match works in both seams.
 
 // The backend's choices, in its order; the first is the default.
-export const SEAM_CHOICES = ["classic", "blend in"];
+export const SEAM_CHOICES = ["classic", "融合"];
 export const PASTE_ONTO_CHOICES = ["crop", "original"];
 
 // The gear menu (js/shared/settings_menu.mjs). persist: false - the choice
@@ -17,40 +17,41 @@ export const PASTE_ONTO_CHOICES = ["crop", "original"];
 export const SEAM_MENU = [
   {
     key: "seam",
-    label: "接缝",
+    label: "Seam",
     type: "choice",
     options: SEAM_CHOICES,
     default: SEAM_CHOICES[0],
     persist: false,
-    hint: "新区域怎么接到你的图上。存在这个节点上。",
+    hint: "新区域如何与你的画面融合。存储在此节点上。",
     optionHints: {
-      classic: "老工作流用的羽化粘贴，配合 Tone match。",
-      "blend in": "用于扩图和转过的图；Tone match 照样能用。",
+      classic: "旧工作流使用的羽化粘贴，并带色调匹配。",
+      "blend in": "适用于外扩图和旋转图；色调匹配仍然有效。",
     },
   },
   {
     key: "paste_onto",
-    label: "贴到",
+    label: "粘贴到",
     type: "choice",
     options: PASTE_ONTO_CHOICES,
     default: PASTE_ONTO_CHOICES[0],
     persist: false,
-    hint: "结果落在哪里。存在这个节点上。",
+    hint: "结果落在哪里。存储在此节点上。",
     optionHints: {
-      crop: "照旧返回裁好的那张图。",
-      original: "你在 Crop + Rotate + Pad 里手动裁剪之后的整张图。",
+      crop: "返回带框画面，与以往一致。",
+      original: "你在裁剪+旋转+填充里手工裁剪后的整张图。",
     },
   },
 ];
 
 export function isBlendIn(values) {
-  return values?.seam === "blend in";
+  return values?.seam === "融合";
 }
 
 // Hover hints on the rows blend in does not read.
 export const SEAM_MUTE_TITLES = {
-  fix_edge_halo: "融合方式不用「修复边缘光晕」。在齿轮菜单里把接缝切回 classic 就能用。",
-  follow_changes: "融合方式不用「跟随变化」。在齿轮菜单里把接缝切回 classic 就能用。",
+  fix_edge_halo: "融合模式不使用修边缘光晕。在齿轮菜单中将接缝切回经典模式即可使用。",
+  follow_changes: "融合模式不使用跟随变化。在齿轮菜单中将接缝切回经典模式即可使用。",
+  seamless_edges: "融合模式不使用无缝边缘。在齿轮菜单中将接缝切回经典模式即可使用。",
 };
 
 // Room the corner tools take from every row's control, so the controls keep

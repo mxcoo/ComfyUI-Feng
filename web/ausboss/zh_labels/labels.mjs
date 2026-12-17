@@ -48,13 +48,13 @@ export const INPUT_LABELS = {
 "AUSBOSS_NODES_CutOut": {
 "image": "图像",
 "mask": "遮罩",
-"keep": "保留",
+"keep": "保留区",
 "grow": "扩张",
 "feather": "羽化",
 "clean_edges": "清理边缘",
 "clear_haze": "清除雾气",
 "solid_above": "实心阈值",
-"smooth_frames": "平滑帧数",
+"smooth_frames": "平滑边缘",
 "preview": "预览"
 },
 "AUSBOSS_NODES_EditLock": {
@@ -69,7 +69,7 @@ export const INPUT_LABELS = {
 "image": "图像",
 "edit_lock": "编辑锁",
 "feather": "羽化",
-"remove_tint": "去掉粉色调"
+"remove_tint": "去色偏"
 },
 "AUSBOSS_NODES_FilmGrain": {
 "image": "图像",
@@ -88,18 +88,43 @@ export const INPUT_LABELS = {
 "auto_color": "自动取色"
 },
 "AUSBOSS_NODES_FlashVSRUpscale": {
-"frames": "帧数",
+"frames": "帧",
 "model": "模型",
-"scale": "缩放",
+"scale": "缩放倍数",
 "color_match": "颜色匹配",
 "vae": "VAE"
 },
+"AUSBOSS_NODES_FollowCrop": {
+"images": "图像批次",
+"mask": "遮罩",
+"size": "尺寸",
+"room": "留白",
+"outline": "扩边",
+"mask_backwards": "反向遮罩"
+},
+"AUSBOSS_NODES_FollowPaste": {
+"images": "图像批次",
+"follow": "跟随",
+"tone_match": "色彩匹配",
+"motion_smear": "运动模糊",
+"leave_alone": "保留不动"
+},
+"AUSBOSS_NODES_FollowVideoLatent": {
+"latent": "Latent",
+"vae": "VAE",
+"frames": "帧",
+"follow": "跟随",
+"strength": "强度",
+"hold_frames": "保留帧",
+"hold": "保留",
+"keep": "保留区"
+},
 "AUSBOSS_NODES_FrameInterpolate": {
-"frames": "帧数",
+"frames": "帧",
 "source_fps": "源帧率",
 "target_fps": "目标帧率",
 "method": "方法",
-"scene_cut_threshold": "镜头切换阈值",
+"scene_cut_threshold": "切镜阈值",
 "batch_size": "批次大小"
 },
 "AUSBOSS_NODES_FreeMemory": {
@@ -133,6 +158,13 @@ export const INPUT_LABELS = {
 "full_prompt": "完整提示词",
 "tidy": "整理台词",
 "model_asks": "模型提问"
+},
+"AUSBOSS_NODES_H3UpscaleLatent": {
+"latent": "Latent",
+"upscale_model": "放大模型",
+"short_edge": "短边",
+"audio": "音频",
+"audio_vae": "音频 VAE"
 },
 "AUSBOSS_NODES_ImageCropRotatePad": {
 "image": "图像",
@@ -222,7 +254,8 @@ export const INPUT_LABELS = {
 "color_match": "颜色匹配",
 "seam": "接缝",
 "paste_onto": "粘贴到",
-"follow_changes": "跟随改动"
+"follow_changes": "跟随改动",
+"seamless_edges": "无缝边缘"
 },
 "AUSBOSS_NODES_KeepDetail": {
 "image": "图像",
@@ -279,12 +312,19 @@ export const INPUT_LABELS = {
 "AUSBOSS_NODES_Float": {
 "value": "数值"
 },
+"AUSBOSS_NODES_LoadAudio": {
+"audio": "音频",
+"start_seconds": "起始秒数",
+"end_seconds": "结束秒数",
+"max_seconds": "最大秒数",
+"clean_up": "清理音频"
+},
 "AUSBOSS_NODES_LoadImage": {
 "image": "图像",
 "size": "尺寸",
 "megapixels": "百万像素",
 "longest_side": "最长边",
-"scale": "缩放",
+"scale": "缩放倍数",
 "width": "宽度",
 "height": "高度",
 "multiple": "倍数",
@@ -307,13 +347,6 @@ export const INPUT_LABELS = {
 "target_megapixels": "目标百万像素",
 "source_image": "源图像",
 "unique_id": "唯一 ID"
-},
-"AUSBOSS_NODES_LoadAudio": {
-"audio": "音频",
-"start_seconds": "起始秒数",
-"end_seconds": "结束秒数",
-"max_seconds": "最大秒数",
-"clean_up": "清理音频"
 },
 "AUSBOSS_NODES_LoadVideo": {
 "video": "视频",
@@ -414,7 +447,11 @@ export const INPUT_LABELS = {
 "guide_image": "引导图",
 "max_hole_size": "最大空洞尺寸",
 "detail_range": "细节范围",
-"fix_threshold": "修正阈值"
+"fix_threshold": "修正阈值",
+"remove_specks": "去除斑点",
+"close_gaps": "闭合缝隙",
+"grow_frames": "向外扩",
+"smooth_frames": "平滑边缘"
 },
 "AUSBOSS_NODES_Resolution": {
 "width": "宽度",
@@ -452,13 +489,15 @@ export const INPUT_LABELS = {
 "fps": "帧率",
 "filename_prefix": "文件名前缀",
 "crf": "画质(CRF)",
-"frames": "帧数",
+"frames": "帧",
 "audio": "音频",
 "video": "视频",
 "format": "格式",
 "pingpong": "往复播放",
 "save_metadata": "保存元数据",
 "step_preview": "步预览",
+"first_piece": "起始段",
+"last_piece": "结束段",
 "prompt": "提示词",
 "extra_pnginfo": "附加 PNG 信息"
 },
@@ -466,7 +505,7 @@ export const INPUT_LABELS = {
 "seed": "种子"
 },
 "AUSBOSS_NODES_SelectFrame": {
-"frames": "帧数",
+"frames": "帧",
 "frame_number": "帧号",
 "preview": "预览"
 },
@@ -498,6 +537,41 @@ export const INPUT_LABELS = {
 "tiles": "分块",
 "stitcher": "拼接器",
 "keep_colors": "保留颜色"
+},
+"AUSBOSS_NODES_Upscale": {
+"image": "图像",
+"upscaler": "放大器",
+"scale": "缩放倍数",
+"vae": "VAE",
+"creativity": "创意度",
+"seed": "种子",
+"color_fix": "色彩修复",
+"compare": "对比",
+"compare_with": "对比项",
+"video": "视频",
+"unique_id": "唯一 ID",
+"extra_pnginfo": "附加 PNG 信息"
+},
+"AUSBOSS_NODES_VideoControlNet": {
+"model": "模型",
+"model_patch": "模型补丁",
+"vae": "VAE",
+"video": "视频",
+"guide_by": "引导方式",
+"strength": "强度",
+"custom_strength": "自定义强度",
+"guide_steps": "引导步数",
+"curve": "曲线",
+"face_points": "人脸关键点",
+"hands": "手部",
+"pose_model": "姿势模型",
+"guide_video": "引导视频",
+"pose_every": "姿势间隔",
+"pose_of": "姿势对象",
+"person": "人物",
+"vision_model": "视觉模型",
+"who": "人物描述",
+"new_person": "新人物"
 },
 "AUSBOSS_NODES_VideoCropRotatePad": {
 "video": "视频",
@@ -562,7 +636,17 @@ export const INPUT_LABELS = {
 "fixed_frames": "固定帧数",
 "last_seconds": "末尾秒数",
 "min_seconds": "最短时长",
-"max_seconds": "最大秒数"
+"max_seconds": "最大秒数",
+"clip_settings": "片段设置"
+},
+"AUSBOSS_NODES_VideoPieces": {
+"piece_frames": "每段帧数",
+"shared_frames": "共享帧",
+"split_at_cuts": "切镜分段",
+"scene_cut_threshold": "切镜阈值",
+"images": "图像批次",
+"clip_settings": "片段设置",
+"piece": "当前段"
 },
 "AUSBOSS_NODES_WorkflowNote": {
 "note": "备注"

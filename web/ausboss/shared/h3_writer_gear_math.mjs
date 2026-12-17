@@ -2,7 +2,7 @@
 // small model is asked, as JSON in one hidden text input. Empty means the
 // built-in wording. Kept free of app imports so node:test covers it.
 
-const KEYS = ["describe", "next", "heard", "tidy"];
+const KEYS = ["describe", "next", "heard", "tidy", "who", "full"];
 // The longest wording the writer reads (LONGEST_ASK in nodes/_h3_model_asks.py).
 export const LONGEST_ASK = 8000;
 
@@ -36,8 +36,8 @@ export function editedAsks(value) {
 // The names the writer fills into each wording (fill_words in
 // nodes/_h3_script_helpers.py), and what each one tells the model.
 const FILLS = {
-  next: { seconds: "片段有多长", first: "先发生什么", count: "要写几行" },
-  heard: { lines: "片段里发生了什么" },
+  next: { seconds: "片段时长", first: "首先发生什么", count: "写入多少行" },
+  heard: { lines: "片段中发生的事" },
 };
 const NAME = /\{(\w+)\}/g;
 const listed = (items) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`);
@@ -54,11 +54,11 @@ export function wordingWarning(key, words, built) {
   const unknown = typed.filter((name) => !fillsIn(name));
   const said = [];
   if (missing.length) {
-    said.push(`不写 ${listed(missing.map((name) => `{${name}}`))}，模型就不知道${listed(missing.map((name) => fills[name]))}。`);
+    said.push(`Without ${listed(missing.map((name) => `{${name}}`))}，模型未被告知 ${listed(missing.map((name) => fills[name]))}.`);
   }
   if (unknown.length) {
     const many = unknown.length > 1;
-    said.push(`${listed(unknown.map((name) => `{${name}}`))} 不会被填，模型会按你写的原样读${many ? "它们" : "它"}。`);
+    said.push(`${listed(unknown.map((name) => `{${name}}`))} ${many ? "are" : "is"} 未填入：模型将 ${many ? "them" : "it"} 按原样读取。`);
   }
   return said.join(" ");
 }

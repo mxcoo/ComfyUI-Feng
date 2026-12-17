@@ -7,6 +7,8 @@ import { hideInputsInDef, hideWidget } from "../shared/widget_visibility.mjs";
 import { canvasHeightForWidth, parseImageReference } from "../shared/pad_canvas.mjs";
 import { unlistedMedia } from "../shared/media_list.mjs";
 import { createPadStage } from "../shared/pad_panel.mjs";
+import { clearAction } from "../shared/panel_controls.mjs";
+import { clearSourceWidget } from "../shared/video_source_card.mjs";
 
 const NODE_NAME = "AUSBOSS_NODES_LoadImagePad";
 const PANEL_WIDGET = "ausboss_load_image_pad";
@@ -19,7 +21,7 @@ const DEFAULT_SOURCE = { width: 512, height: 512 };
 const CORE_IMAGE_PREVIEW_WIDGET = "$$canvas-image-preview";
 // Optional IMAGE socket; when linked it replaces the file picker.
 const SOURCE_INPUT = "source_image";
-const WIRED_EMPTY_TEXT = "跑一次就能看到连进来的图";
+const WIRED_EMPTY_TEXT = "运行一次以查看相连图像";
 
 function ensurePadCss() {
   if (document.getElementById(CSS_ID)) return;
@@ -29,6 +31,7 @@ function ensurePadCss() {
 .ausboss-loadpad-root{position:relative;box-sizing:border-box;width:100%;height:100%;display:flex;flex-direction:column;padding:2px 6px 6px;overflow:hidden;}
 .ausboss-loadpad-root canvas{flex:1 1 auto;min-height:0;width:100%;display:block;border:1px solid rgba(0,180,170,.34);border-radius:6px;background:#0c0e10;touch-action:none;}
 .ausboss-loadpad-reset{position:absolute;top:8px;right:12px;height:20px;padding:0 8px;border:1px solid #3a4047;border-radius:4px;background:rgba(20,24,26,.92);color:#8ba3a1;font:600 10.5px/1 system-ui;cursor:pointer;}
+.ausboss-loadpad-clear{position:absolute;top:8px;left:12px;}
 .ausboss-loadpad-reset:hover{color:${BRAND};border-color:${BRAND};}
 `;
   document.head.appendChild(style);
@@ -129,9 +132,13 @@ function buildPanel(node) {
   const reset = document.createElement("button");
   reset.type = "button";
   reset.className = "ausboss-loadpad-reset";
-  reset.textContent = "重置扩边";
-  reset.title = "把所有没连线的边扩边值归 0";
-  root.append(canvas, reset);
+  reset.textContent = "重置填充";
+  reset.title = "将所有未关联边的填充重置为 0";
+  // Un-picks the file: the image widget goes back to blank. Shown only
+  // while a file is picked and no wired source replaces it.
+  const clear = clearAction("Clear: un-pick the image; the node goes back to its empty state.");
+  clear.classList.add("ausboss-loadpad-clear");
+  root.append(canvas, reset, clear);
 
   const widget = node.addDOMWidget(PANEL_WIDGET, "ausboss_load_image_pad", root, {
     serialize: false,
@@ -157,7 +164,7 @@ function buildPanel(node) {
     known: false,
     sourceWidth: DEFAULT_SOURCE.width,
     sourceHeight: DEFAULT_SOURCE.height,
-    emptyText: "选择或上传图片",
+    emptyText: "选择或上传一张图片",
     loadSerial: 0,
     // Last run's preview of the wired source, and which mode refresh drew.
     wiredPreview: null,
@@ -216,8 +223,19 @@ function buildPanel(node) {
     node.setDirtyCanvas?.(true, true);
   });
   state.syncReset = syncReset;
+  const syncClear = () => {
+    clear.style.display = !isSourceWired(node) && clearSourceWidget("image", "", imageWidget.value, "") ? "" : "none";
+  };
+  clear.addEventListener("pointerdown", (event) => event.stopPropagation());
+  clear.addEventListener("click", () => {
+    imageWidget.value = "";
+    imageWidget.callback?.("");
+    notifyAusbossChange();
+    node.setDirtyCanvas?.(true, true);
+  });
 
   const refresh = () => {
+    syncClear();
     const serial = ++state.loadSerial;
     state.wired = isSourceWired(node);
     // A wired picture only exists after a run: draw that run's thumbnail at
@@ -252,7 +270,7 @@ function buildPanel(node) {
     if (!reference) {
       state.bitmap = null;
       state.known = false;
-      state.emptyText = "选择或上传图片";
+      state.emptyText = "选择或上传一张图片";
       stage.draw();
       return;
     }
@@ -278,7 +296,7 @@ function buildPanel(node) {
       if (serial !== state.loadSerial) return;
       state.bitmap = null;
       state.known = false;
-      state.emptyText = "预览加载不了这张图";
+      state.emptyText = "预览无法加载此图片";
       stage.draw();
     };
     image.src = api.apiURL(`/view?${query}`);
@@ -292,6 +310,7 @@ function buildPanel(node) {
     watchWidget(node, name, () => { stage.draw(); syncReset(); });
   }
   syncReset();
+  syncClear();
 
   // computeSize()[1] is no longer the stage's height — the panel takes the
   // node's leftover space now, so the node's minimum is only the panel's

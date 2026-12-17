@@ -286,7 +286,7 @@ export function packsFromGraph(nodeTypes, moduleOf) {
 // the Manager and ComfyUI-AusBoss from a git clone, so a row is named and
 // linked by the Registry id: a GitHub link sent people to clone a second copy.
 export const OWN_PACK = Object.freeze({
-  name: "AusBoss nodes",
+  name: "AusBoss 节点",
   url: "https://registry.comfy.org/nodes/ausboss-nodes",
 });
 

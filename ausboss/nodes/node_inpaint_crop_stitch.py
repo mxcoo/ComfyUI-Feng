@@ -415,9 +415,7 @@ class AusBossStitchInpaint:
                             "Recover the true color under the feathered seam "
                             "before pasting, so half-transparent edge pixels "
                             "stop blending their background in twice and "
-                            "leaving a dark or light rim. Needs the optional "
-                            "pymatting package; without it the paste is "
-                            "unchanged and the console notes it once."
+                            "leaving a dark or light rim."
                         ),
                     },
                 ),
@@ -474,6 +472,18 @@ class AusBossStitchInpaint:
                         ),
                     },
                 ),
+                "seamless_edges": (
+                    "BOOLEAN",
+                    {
+                        "default": False,
+                        "tooltip": (
+                            "Hide a seam where the new area comes back a "
+                            "little lighter, darker or a different colour: its "
+                            "colours bend to meet your picture right at the "
+                            "edge, and its detail stays. Classic seam only."
+                        ),
+                    },
+                ),
             },
         }
 
@@ -494,7 +504,7 @@ class AusBossStitchInpaint:
 
     def stitch(
         self, stitcher, inpainted, fix_edge_halo=False, color_match=0.0, seam=SEAM_CLASSIC, paste_onto=PASTE_ONTO_CROP,
-        follow_changes=False,
+        follow_changes=False, seamless_edges=False,
     ):
         if seam in _UNSET_SEAM:
             seam = SEAM_CLASSIC
@@ -507,7 +517,7 @@ class AusBossStitchInpaint:
             inpainted, stitcher, lines = _follow_changes(stitcher, inpainted, _resize_image)
             for line in lines:
                 print(f"[AusBoss] 局部重绘拼接：{line}")
-        image = apply_stitch(stitcher, inpainted, bool(fix_edge_halo), float(color_match), seam)
+        image = apply_stitch(stitcher, inpainted, bool(fix_edge_halo), float(color_match), seam, seamless_edges is True)
         if paste_onto not in _UNSET_PASTE_ONTO and paste_onto not in PASTE_ONTO_MODES:
             raise ValueError(f"Stitch Inpaint 的 paste_onto 只能取 'crop' 或 'original'，而不是 {paste_onto!r}。")
         result = (image, stitch_blend_mask(stitcher, image.shape[0], seam))

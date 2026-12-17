@@ -25,7 +25,7 @@ const CLEAR = "rgba(0,0,0,0)";
 // places a widget's socket.
 const SOCKET_X = 10;
 const NUMBER_TYPES = new Set(["FLOAT", "INT"]);
-export const WIRE_LOOKS = ["shown", "on hover", "hidden"];
+export const WIRE_LOOKS = ["shown", "悬停时", "hidden"];
 // The canvas skips drawing a wire it is told is being dragged, shadow and
 // all, so a hidden wire carries that mark. The mark is not saved.
 
@@ -158,7 +158,7 @@ export function unlinkRow(state, rowId) {
 function wireHidden(state, entry) {
   const look = state.settings?.strength_wires ?? "shown";
   if (look === "hidden") return true;
-  return look === "on hover" && hoverTarget !== state.node && hoverTarget !== entry.source;
+  return look === "悬停时" && hoverTarget !== state.node && hoverTarget !== entry.source;
 }
 
 function setWireHidden(entry, hidden) {

@@ -3,7 +3,7 @@ import { api } from "../../../../scripts/api.js";
 import { app } from "../../../../scripts/app.js";
 import { isForeignRun, outputKey } from "../shared/prompt_scope.mjs";
 import { chainCallback, keepDomWidgetWidthAuto, notifyAusbossChange } from "../shared/index.mjs";
-import { installNameTokens } from "../shared/name_tokens.mjs";
+import { installNameTokens, previewName } from "../shared/name_tokens.mjs";
 import { fillNodeHeight } from "../shared/panel_layout.mjs";
 import { addStepConsumer, mountStepOverlay, showsStepsOn, stepRun, stopStepRun, watchSteps } from "../shared/step_preview.mjs";
 import {
@@ -12,6 +12,7 @@ import {
   mediaInfo,
   mediaViewQuery,
   responsivePreviewHeight,
+  videoPathPattern,
 } from "../shared/video_preview.mjs";
 import {
   VIDEO_MIN_WIDTH,
@@ -83,13 +84,32 @@ function setReady(state, text) {
   state.status.textContent = text;
 }
 
+function showPath(state, meta) {
+  const { node, pathLabel, pathValue } = state;
+  const setting = (name) => node.widgets?.find((item) => item.name === name)?.value;
+  const linked = (name) => node.inputs?.some((slot) => slot.name === name && slot.link != null);
+  let path;
+  if (meta?.filename) {
+    path = [meta.type || "output", meta.subfolder, meta.filename].filter(Boolean).join("/");
+  } else {
+    const raw = linked("filename_prefix") ? "{linked prefix}" : previewName(setting("filename_prefix"), app);
+    const format = linked("format") ? "{format}" : String(setting("format") || "mp4");
+    path = videoPathPattern(raw, format);
+  }
+  pathLabel.textContent = meta?.filename ? "Saved" : "路径预览";
+  pathValue.textContent = path;
+  pathValue.title = path;
+  pathValue.classList.toggle("is-saved", Boolean(meta?.filename));
+}
+
 function loadMetadata(state, meta) {
   if (!meta?.filename) {
-    setEmpty(state, "没有返回已保存的视频");
+    setEmpty(state, "未返回已保存的视频");
     return;
   }
   state.meta = { ...meta };
-  setEmpty(state, `正在加载 ${meta.filename}…`);
+  showPath(state, meta);
+  setEmpty(state, `Loading ${meta.filename}…`);
   const url = api.apiURL(`/view?${mediaViewQuery(meta, "output")}`);
   const still = isStillImage(meta.filename);
   state.stage.classList.toggle("is-still", still);
@@ -121,21 +141,26 @@ function buildPreview(node) {
   image.className = "ausboss-video-still";
   const status = document.createElement("div");
   status.className = "ausboss-video-status";
-  status.textContent = "运行后可预览保存的视频";
+  status.textContent = "运行后预览已保存的视频";
   const tools = document.createElement("div");
   tools.className = "ausboss-video-tools";
   // No reload button: the preview is already the last saved file, so the
   // button only ever re-fetched what was on screen, and after a page reload
   // there is no saved file in memory for it to fetch at all.
-  const loopButton = makeToolButton("LOOP", "切换这段已保存预览的循环播放");
+  const loopButton = makeToolButton("LOOP", "切换此预览的循环播放");
   loopButton.classList.add("ausboss-steps-loop");
-  const stopButton = makeToolButton("STOP", "立即停止本次运行。队列里的下一次运行仍会开始。");
+  const stopButton = makeToolButton("STOP", "立即停止本次运行。队列中的下一次仍会启动。");
   stopButton.classList.add("ausboss-steps-stop");
-  const stepsButton = panelSwitch("预览步骤", "生成过程中在这里显示片段：每一步之后循环播放其中几帧，并带一个停止按钮。默认关闭。");
+  const stepsButton = panelSwitch("预览步骤", "制作时在此预览片段：每步完成后循环播放几帧，带停止按钮。默认关闭。");
   tools.classList.add("ausboss-steps-tools");
   tools.append(stopButton, loopButton);
   stage.append(video, image, status, tools);
-  root.append(stepsButton, stage);
+  const pathRow = document.createElement("div");
+  pathRow.className = "ausboss-video-path";
+  const pathLabel = document.createElement("span");
+  const pathValue = document.createElement("code");
+  pathRow.append(pathLabel, pathValue);
+  root.append(stepsButton, pathRow, stage);
 
   const widget = node.addDOMWidget(PREVIEW_WIDGET, "ausboss_video", root, {
     serialize: false,
@@ -156,11 +181,20 @@ function buildPreview(node) {
   const abort = new AbortController();
   const state = node.__ausbossSaveVideo = {
     node, root, stage, video, image, status, tools, loopButton,
-    widget, abort, meta: null,
+    widget, abort, meta: null, pathLabel, pathValue,
     stepsWidget: node.widgets?.find((item) => item?.name === "step_preview") ?? null,
     stepsButton, stopButton,
     stepOverlay: mountStepOverlay(stage),
   };
+  const refreshPath = () => showPath(state);
+  for (const name of ["filename_prefix", "format"]) {
+    const target = node.widgets?.find((item) => item.name === name);
+    if (target) chainCallback(target, "callback", refreshPath);
+  }
+  chainCallback(node, "onConnectionsChange", (type, index) => {
+    if (type === 1 && ["filename_prefix", "format"].includes(node.inputs?.[index]?.name)) queueMicrotask(refreshPath);
+  });
+  refreshPath();
   // Under the tools, so they stay on top of the picture.
   stage.insertBefore(state.stepOverlay.root, tools);
   if (!state.stepsWidget) stepsButton.style.display = "none";
@@ -208,14 +242,14 @@ function buildPreview(node) {
   }, { signal: abort.signal });
   video.addEventListener("error", () => {
     // Only a genuine video failure: clearing src for a gif fires error too.
-    if (video.getAttribute("src")) setEmpty(state, "保存的视频预览没能加载");
+    if (video.getAttribute("src")) setEmpty(state, "已保存视频预览无法加载");
   }, { signal: abort.signal });
   image.addEventListener("load", () => {
     setReady(state, state.meta?.filename || "预览就绪");
     node.setDirtyCanvas?.(true, true);
   }, { signal: abort.signal });
   image.addEventListener("error", () => {
-    if (image.getAttribute("src")) setEmpty(state, "保存的动画预览没能加载");
+    if (image.getAttribute("src")) setEmpty(state, "已保存动画预览无法加载");
   }, { signal: abort.signal });
 
   return state;
@@ -255,7 +289,7 @@ app.registerExtension({
       queueMicrotask(() => {
         const state = buildPreview(this);
         suppressCoreVideoPreview(this);
-        if (state) syncSteps(state);
+        if (state) { syncSteps(state); showPath(state, state.meta); }
       });
     });
     chainCallback(nodeType.prototype, "onExecuted", function (message) {
@@ -265,7 +299,7 @@ app.registerExtension({
       // Saved: the file replaces the steps.
       if (state) { state.stepsSaved = stepRun().promptId; syncSteps(state); }
       if (state && meta) loadMetadata(state, meta);
-      else if (state) setEmpty(state, "执行已结束，但没有视频元数据");
+      else if (state) setEmpty(state, "执行完成但无视频元数据");
       app.canvas?.setDirty?.(true, true);
     });
     chainCallback(nodeType.prototype, "onRemoved", function () {

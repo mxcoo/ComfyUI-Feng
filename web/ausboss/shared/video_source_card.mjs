@@ -38,10 +38,10 @@ export function videoSourceState(mode, video, localPath) {
     selection,
     key: selection ? `${local ? "local" : "input"}:${selection}` : "",
     hint: !local
-      ? "选一个已上传的视频，或往 ComfyUI 的输入文件夹里加一个。"
+      ? "选择已上传的视频，或将视频放入 ComfyUI 的 input 文件夹。"
       : isWholePath(localPath)
-        ? "重新选一下视频。手输的路径已经不读了。"
-        : "ComfyUI 输出文件夹里的视频，最新的在前。",
+        ? "重新选择视频。手动输入的路径不再读取。"
+        : "ComfyUI 输出文件夹中的视频，最新在最前。",
   };
 }
 
@@ -53,6 +53,17 @@ export function mediaSourceState(kind, mode, selection, localPath) {
     mode: INPUT_FOLDER_MODE,
     selection: image,
     key: image,
-    hint: "选一个已上传的图片，或把它拖到这个节点上。",
+    hint: "选择已上传的图片，或将图片拖到此节点上。",
   };
+}
+
+// The widget that holds the picked picture or clip, when there is one to
+// let go of: the Clear action on the source card shows only then, and
+// blanks exactly this widget (the blank state example workflows are saved
+// in). A typed path from an older workflow counts as nothing picked.
+export function clearSourceWidget(kind, mode, selection, localPath) {
+  const source = mediaSourceState(kind, mode, selection, localPath);
+  if (!source.selection) return null;
+  if (kind === "image") return "image";
+  return source.mode === LOCAL_PATH_MODE ? "local_path" : "video";
 }

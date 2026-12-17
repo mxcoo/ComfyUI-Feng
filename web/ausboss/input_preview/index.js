@@ -127,9 +127,9 @@ const NODE_CONFIG = {
   AUSBOSS_NODES_SelectFrame: { inputName: "frames", noun: "frames" },
   // These three redraw their picture while a value is dragged, before any
   // run (shared/live_stage.mjs), with a Fit | 100% switch on the bar.
-  AUSBOSS_NODES_FilmGrain: { inputName: "image", noun: "an image", live: "grain" },
-  AUSBOSS_NODES_CutOut: { inputName: "image", noun: "an image", checker: true, live: "cutout" },
-  AUSBOSS_NODES_KeepDetail: { inputName: "image", noun: "an image", live: "detail" },
+  AUSBOSS_NODES_FilmGrain: { inputName: "image", noun: "图片", live: "grain" },
+  AUSBOSS_NODES_CutOut: { inputName: "image", noun: "图片", checker: true, live: "cutout" },
+  AUSBOSS_NODES_KeepDetail: { inputName: "image", noun: "图片", live: "detail" },
   // Its result is the file it just saved; the card sits above the panel.
   // SAVE shows only for a run made with Auto save off, which holds its
   // pictures until this button keeps them.

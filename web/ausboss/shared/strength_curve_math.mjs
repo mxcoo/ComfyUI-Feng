@@ -11,10 +11,10 @@ export const MIN_GAP = 0.01;
 
 export const PRESETS = Object.freeze([
   { name: "flat", title: "全程同一强度", points: [[0, 1], [1, 1]] },
-  { name: "fade out", title: "开头满强度，结尾消失", points: [[0, 1], [1, 0]] },
-  { name: "fade in", title: "开头关闭，结尾满强度", points: [[0, 0], [1, 1]] },
-  { name: "ease out", title: "先保持，中段平滑减弱，之后保持低位", points: [[0, 1], [0.25, 0.92], [0.75, 0.08], [1, 0]] },
-  { name: "ease in", title: "先保持低位，中段平滑增强，之后保持", points: [[0, 0], [0.25, 0.08], [0.75, 0.92], [1, 1]] },
+  { name: "淡出", title: "开头满强度，结尾消失", points: [[0, 1], [1, 0]] },
+  { name: "淡入", title: "开头关闭，结尾满强度", points: [[0, 0], [1, 1]] },
+  { name: "缓出", title: "先保持，中段平滑减弱，之后保持低位", points: [[0, 1], [0.25, 0.92], [0.75, 0.08], [1, 0]] },
+  { name: "缓入", title: "先保持低位，中段平滑增强，之后保持", points: [[0, 0], [0.25, 0.08], [0.75, 0.92], [1, 1]] },
 ]);
 
 const clamp01 = (value) => Math.min(1, Math.max(0, value));

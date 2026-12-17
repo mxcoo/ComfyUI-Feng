@@ -222,7 +222,10 @@ OTHERS_STAY = "Everyone else stays as they are in <Video 1>."
 # With the clip's own sound, every voice in it is heard, so the new person's lips say only their own lines.
 OWN_LINES_ONLY = "{main} keeps the lips closed whenever {main} is not saying a line of {main}'s own."
 SAYS_NOTHING = "{main} keeps the lips closed and says nothing the whole time."
-SPEAKS_AS_VIDEO = "{main} speaks as in <Video 1>, each word landing exactly on the lip movement of <Video 1>."
+# "Lip movement of <Video 1>" let the new person mouth an off-screen interviewer's words too (talk, 2026-12-03); tying
+# the words to the person being replaced and saying other voices are someone else's kept the lips closed for them.
+SPEAKS_AS_VIDEO = ("{main} speaks only where {who} speaks in <Video 1>, each word landing exactly on the lip movement of "
+                   "{who}. Any other voice in the sound belongs to someone else; {main} does not move the lips to those words.")
 CLIP_SOUND = "The original sound of <Video 1> continues throughout."
 FOLLOWS_CAMERA = "The camera follows the movement of <Video 1>."
 REST_AS_VIDEO = "Everything else stays as it is in <Video 1>."
@@ -698,9 +701,16 @@ def add_sound(script, ask, jobs=None, wording=None):
         script.sound = answer
 
 
+def named_text(script):
+    """Every typed line that can name a picture: the moments, and the camera:
+    lines, which get H3's labels too ("camera: slow push in on @2")."""
+    cameras = [script.camera, *(moment.camera for moment in script.moments)]
+    return " ".join([*(moment.text for moment in script.moments), *filter(None, cameras)])
+
+
 def script_warning(script, seconds, cast=None):
     """What to tell someone before they spend a run on this."""
-    problem = cast.problem(" ".join(moment.text for moment in script.moments)) if cast else ""
+    problem = cast.problem(named_text(script)) if cast else ""
     if problem:
         return problem
     count = len(script.moments)
@@ -1024,6 +1034,28 @@ def people_in(text, cast):
     return [cast.subjects[picture.slot] for picture in cast.people]
 
 
+# "wearing @2", "in @3": an outfit or a place picture the prompt already puts in its own sentence.
+ALREADY_SAID = re.compile(r"^(?:@[1-4]\s+)?(?:is\s+)?(?:wearing|wears|dressed\s+in|in|at|inside)\s+@([1-4])$", re.I)
+
+
+def placed_elsewhere(carried, cast, wearers):
+    """A swap's left-over words without the parts the prompt already says in its own words: "@1 is wearing @2" is
+    dropped when <Subject 3> is already worn by <Subject 2>. A stretch with nothing else left is dropped whole."""
+    said = set(wearers) | {picture.slot for picture in cast.of(PLACE)}
+    out = []
+    for words in carried:
+        clauses = re.split(r",\s*and\s+|\s+and\s+|,\s*", words)
+        keep = [not ((match := ALREADY_SAID.match(clause.strip())) and int(match.group(1)) in said) for clause in clauses]
+        if not any(keep):
+            continue
+        if all(keep):
+            out.append(words)
+            continue
+        kept = [clause for clause, flag in zip(clauses, keep) if flag]
+        out.append(", ".join(clause.strip() for clause in kept))
+    return out
+
+
 def before_the_action(number, text, cast, wearers):
     """What H3 needs to hear about a shot before anything happens in it."""
     notes = []
@@ -1051,10 +1083,12 @@ def before_the_action(number, text, cast, wearers):
                 )
             else:
                 notes.append(TAKES_OVER.format(main=new, who=who))
+        # Sentences the swap could not place are said as typed, the way another job says its lines.
+        notes += [capital(with_labels(words, cast)) for words in placed_elsewhere(cast.carried, cast, wearers) if number == 1]
         notes.append(ONE_PERSON if cast.whos == [ONE_GOES] else OTHERS_STAY)
-        for _, _, new in cast.swaps if cast.clip_sound else []:
+        for _, who, new in cast.swaps if cast.clip_sound else []:
             if cast.speaks_as_video:
-                notes.append(SPEAKS_AS_VIDEO.format(main=new))
+                notes.append(SPEAKS_AS_VIDEO.format(main=new, who=who))
             elif cast.typed_lines:
                 notes.append((OWN_LINES_ONLY if f"{new} (S" in text else SAYS_NOTHING).format(main=new))
     if number == 1 and cast.video == KEEP:
@@ -1113,7 +1147,7 @@ def shot_lines(script, seconds, say, cast, wearers, move="", hold=""):
     lines = []
     for number, shot in enumerate(shots_of(script), 1):
         shot_camera = script.moments[shot[0]].camera
-        shot_camera = CAMERAS.get(shot_camera.lower().strip(), shot_camera and sentence(shot_camera)).replace("<Subject 1>", cast.main)
+        shot_camera = cast.labelled(CAMERAS.get(shot_camera.lower().strip(), shot_camera and sentence(shot_camera)).replace("<Subject 1>", cast.main))
         moving = MOVING.search(shot_camera or move)
         said = []
         for index in shot:
@@ -1188,6 +1222,11 @@ def summary_of(script, cast, new_places, soundtrack):
     task = task_of(cast)
     if cast.video == SWAP:
         swaps = " and ".join(f"{gone} with {new}" for gone, _, new in cast.swaps)
+        for picture in cast.of(STYLE)[:1]:
+            return (
+                f"[{task}] Replace {swaps} while preserving the original action, place and camera of <Video 1>. "
+                f"The whole video is redrawn in the visual style of {subject_label(picture.subject)}."
+            )
         return f"[{task}] Replace {swaps} while preserving the original action, place, camera and look of <Video 1>."
     if cast.video == REVOICE:
         return (
@@ -1233,7 +1272,7 @@ def script_parts(script, seconds, camera="", look="", sound="", say=None, cast=N
         style, redraw, hold = f"The target video uses the visual style of {subject}.", "", f"Still in the visual style of {subject}."
     typed = script.camera.lower().strip()
     move = CAMERAS.get(typed, script.camera and sentence(script.camera)) or CAMERAS.get(camera, "")
-    move = move.replace("<Subject 1>", cast.main)
+    move = cast.labelled(move.replace("<Subject 1>", cast.main))
     wearers = cast.wearers(script.moments)
     lines = shot_lines(script, seconds, say, cast, wearers, move, hold)
     last = len(lines)

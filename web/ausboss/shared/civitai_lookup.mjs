@@ -172,7 +172,7 @@ export async function runCivitaiQueue(names, {
           continue;
         }
         result.error = error;
-        if (error?.status === 429) { result.stopped = "slow down"; return result; }
+        if (error?.status === 429) { result.stopped = "请放慢"; return result; }
         if (error instanceof TypeError) { result.stopped = "unreachable"; return result; }
         result.failed += 1;
         failuresInRow += 1;
@@ -202,7 +202,7 @@ export function civitaiQueueSummary(result) {
   const parts = [];
   if (result.found) {
     parts.push(`found ${plural(result.found, "LoRA")}`
-      + (result.pictures ? ` (${plural(result.pictures, "new picture")})` : ""));
+      + (result.pictures ? ` (${plural(result.pictures, "新图")})` : ""));
   }
   if (result.notFound) parts.push(`${result.notFound} 个在 Civitai 上没有`);
   if (result.failed) parts.push(`${result.failed} failed`);
@@ -211,7 +211,7 @@ export function civitaiQueueSummary(result) {
   let text = parts.length ? `Civitai: ${parts.join(", ")}.` : "Civitai：什么都没取到。";
   const left = result.total - result.done;
   if (result.stopped === "you") text += ` 停下了，还剩 ${left} 个。`;
-  else if (result.stopped === "slow down") {
+  else if (result.stopped === "请放慢") {
     text += ` Civitai 让我们放慢速度，所以停下了，还剩 ${left} 个。过几分钟再试。`;
   } else if (result.stopped === "unreachable") text += ` ${civitaiFailureText(result.error)}`;
   else if (result.failed && !result.stopped) text += ` 最后一次失败：${civitaiFailureText(result.error)}`;

@@ -159,6 +159,8 @@ class AusBossRealignToSource:
             raise ValueError("Realign to Source：edited 和 source 必须是 IMAGE 批次。")
         frames = int(edited.shape[0])
         sources = int(source.shape[0])
+        if frames == 0 or sources == 0:
+            raise ValueError("对齐回源至少需要一张编辑图与一张源图；图像批次为空。")
         if sources not in (1, frames):
             raise ValueError(f'Realign to Source：{sources} 帧源画面配 {frames} 帧编辑结果；要么给一帧源画面，要么每帧编辑结果配一帧。')
         height, width = int(source.shape[1]), int(source.shape[2])

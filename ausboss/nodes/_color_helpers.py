@@ -408,6 +408,8 @@ def match_colors(
         raise ValueError("Color Match 需要 BHWC 格式的 IMAGE 批次。")
     if not isinstance(reference, torch.Tensor) or reference.ndim != 4:
         raise ValueError("Color Match 需要 BHWC 格式的参考 IMAGE。")
+    if image.shape[0] == 0 or reference.shape[0] == 0:
+        raise ValueError("Color Match 至少需要一张图像与一张参考图；图像批次为空。")
     if reference.shape[0] not in (1, image.shape[0]):
         raise ValueError(f'参考图批次 {reference.shape[0]} 无法广播到图像批次 {image.shape[0]}。')
     if method not in COLOR_MATCH_METHODS:
@@ -437,6 +439,10 @@ def match_colors(
 
     rgb = image[..., :3]
     ref_rgb = reference[..., :3]
+    if rgb.shape[-1] == 1:
+        rgb = rgb.expand(-1, -1, -1, 3)
+    if ref_rgb.shape[-1] == 1:
+        ref_rgb = ref_rgb.expand(-1, -1, -1, 3)
     if method == "mkl":
         matched = _mkl_matched(rgb, ref_rgb, mask)
     elif method == "histogram":

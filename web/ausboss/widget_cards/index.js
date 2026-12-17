@@ -18,9 +18,10 @@ import { momentStrip } from "../shared/moment_strip.mjs";
 import { writerGear } from "../shared/h3_writer_gear.mjs";
 import { swapReading, swapReadingFolded, swapReadingOpen, swapReadingShows } from "../shared/swap_reading.mjs";
 import { mountWidgetCard } from "../shared/widget_card.mjs";
+import { GRAPH_HEIGHT, videoControlGraph } from "../shared/video_control_graph.mjs";
 import { copiesGrain, grainFromLinked } from "../shared/grain_auto.mjs";
 import { FONT_UI, THEME } from "../shared/theme.mjs";
-import { SOCKETLESS_CHOICE, SOCKETLESS_TEXT, commitWidgetValue, markSocketless, resetUnknownValues } from "../shared/widget_card_math.mjs";
+import { SOCKETLESS_CHOICE, SOCKETLESS_TEXT, SOCKETLESS_TOGGLE, commitWidgetValue, markSocketless, resetUnknownValues } from "../shared/widget_card_math.mjs";
 import { mediaViewQuery } from "../shared/media_list.mjs";
 import { readsFill, readsFit } from "../shared/image_resize_rows.mjs";
 import { gearIconSvg, openSettingsMenu } from "../shared/settings_menu.mjs";
@@ -28,6 +29,7 @@ import { SEAM_MENU, SEAM_MUTE_TITLES, isBlendIn, seamCornerReserve } from "../sh
 import { NUMBER_LOOK_MENU, TEXT_LOOK_MENU, setTextLook, textLook, textLookCornerReserve } from "../shared/text_look.mjs";
 import { fineEdgeLabel } from "../shared/touch_math.mjs";
 import { valueToTake, wiredLimits } from "../shared/wired_limits.mjs";
+import { methodUses, runUses, vaeOptions } from "../shared/upscale_choices.mjs";
 
 // The Source lists preview the hovered file straight from ComfyUI's /view.
 const viewUrl = (value) => api.apiURL(`/view?${mediaViewQuery(value)}`);
@@ -49,8 +51,8 @@ function autoNote(node, which) {
 
 const isMode = (name, ...modes) => (values) => modes.includes(values[name]);
 // Load Image: the choices that read the width and height boxes.
-const loadImageUsesBox = (values) => ["fit inside", "crop to fill", "crop"].includes(values.size)
-  || (values.size === "crop to ratio" && values.ratio === "width : height");
+const loadImageUsesBox = (values) => ["适配内框", "裁剪填充", "crop"].includes(values.size)
+  || (values.size === "按比例裁剪" && values.ratio === "宽 : 高");
 // Stitch Inpaint: Seam lives in the card's gear menu (shared/stitch_seam.mjs
 // holds the menu and the rules). The gear in the card's corner opens the
 // menu; a "blend in" chip beside it shows the mode at a glance and opens the
@@ -61,18 +63,18 @@ function seamCorner(node, card) {
   const chip = document.createElement("button");
   chip.type = "button";
   chip.className = "ausboss-card-chip";
-  chip.textContent = "混合";
-  chip.title = "接缝方式是「混合」，所以「修复边缘光晕」不生效。可在齿轮菜单里改。";
+  chip.textContent = "融合过渡";
+  chip.title = "接缝为融合过渡，因此不使用「修复边缘光晕」。可在齿轮菜单中修改。";
   const gear = document.createElement("button");
   gear.type = "button";
   gear.className = "ausboss-card-gear";
-  gear.title = "局部重绘拼接设置";
+  gear.title = "拼接 Inpaint 设置";
   gear.innerHTML = gearIconSvg();
   const open = () => openSettingsMenu({
     scope: "stitch_inpaint",
     schema: SEAM_MENU,
     anchor: gear.getBoundingClientRect(),
-    title: "局部重绘拼接设置",
+    title: "拼接 Inpaint 设置",
     initial: { seam: card.values().seam, paste_onto: card.values().paste_onto },
     onChange: (values, key) => {
       if (key === "seam" || key === "paste_onto") card.setWidget(key, values[key]);
@@ -82,7 +84,7 @@ function seamCorner(node, card) {
   chip.addEventListener("click", open);
   // Under the chip, beside the muted Fix edge halo row: why it is dim.
   const note = document.createElement("div");
-  note.append("未启用", document.createElement("br"), "（因混合模式）");
+  note.append("未启用", document.createElement("br"), "因融合过渡");
   note.style.cssText = "position:absolute;top:33px;right:2px;text-align:right;white-space:nowrap;"
     + `color:${THEME.faint};font:9px/11px ${FONT_UI};`
     + "pointer-events:none";
@@ -99,11 +101,11 @@ function seamCorner(node, card) {
 // Color Match: one line under Method that says what the picked method does,
 // so the short pill names need no trip to the tooltip.
 const COLOR_MATCH_METHOD_HINTS = {
-  lab: "把颜色整体挪到一致。稳妥的默认项。",
-  rgb: "和 lab 一样，只是直接在红、绿、蓝上算。",
-  mkl: "适合色相被整体转动、不只是偏移的情况。",
-  histogram: "精确对齐。最强，也最硬。",
-  kept: "用于编辑：把编辑前的图接到参考上。",
+  lab: "移动色彩以匹配。安全的默认选项。",
+  rgb: "与 lab 相同，但使用原生红绿蓝通道。",
+  mkl: "用于色彩发生旋转而非仅平移的情况。",
+  histogram: "精确匹配。最强、最不自然的选项。",
+  kept: "用于编辑场景：将编辑前的图片作为参考图接入。",
 };
 function colorMatchMethodHint() {
   const element = document.createElement("div");
@@ -142,6 +144,15 @@ const lookCorner = (schema, title) => (node, card) => {
 };
 const textLookCorner = lookCorner(TEXT_LOOK_MENU, "文字设置");
 const numberLookCorner = lookCorner(NUMBER_LOOK_MENU, "数字设置");
+// Upscale: a row shows only while the picked upscaler reads its setting,
+// and the VAE list holds only the VAEs that suit it.
+const upscaleUses = (name) => (values) => methodUses(values.upscaler, name);
+const upscaleVaes = (node) => {
+  const vae = node.widgets?.find((widget) => widget.name === "vae");
+  const upscaler = node.widgets?.find((widget) => widget.name === "upscaler");
+  const all = vae?.options?.values;
+  return vaeOptions(upscaler?.value, typeof all === "function" ? all(vae) : all, { fallback: true });
+};
 // Save Video rows that only some formats read (crf, save_metadata).
 const formatReads = (name) => (values) => formatWidgetVisibility(String(values.format))[name];
 
@@ -149,70 +160,70 @@ const CARDS = {
   AUSBOSS_NODES_ImageResize: {
     minWidth: 300,
     rows: [
-      { widget: "target_mode", label: "目标", kind: "select",
+      { widget: "target_mode", label: "Target", kind: "select",
         labels: { "width+height": "宽 × 高", longest_edge: "长边", shortest_edge: "短边", megapixels: "Megapixels", scale_factor: "缩放倍数" } },
       // Sockets for the pair sit among the node's inputs (one socket per
       // row is the rule, and a size is what people wire).
-      { pair: ["width", "height"], label: "尺寸", prefixes: ["W", "H"], sep: "×", top: true, pixels: true, when: isMode("target_mode", "width+height") },
-      { widget: "edge_length", label: "边", suffix: "px", when: isMode("target_mode", "longest_edge", "shortest_edge") },
-      { widget: "megapixels", label: "预算", suffix: "MP", when: isMode("target_mode", "megapixels") },
-      { widget: "scale_factor", label: "缩放", suffix: "×", when: isMode("target_mode", "scale_factor") },
-      { widget: "keep_proportion", label: "适配", kind: "segment", labels: { cover_crop: "cover" }, when: readsFit },
-      { widget: "fill_color", label: "填充", kind: "color", when: readsFill },
-      { widget: "divisible_by", label: "倍数" },
-      { widget: "interpolation", label: "滤镜", kind: "select" },
+      { pair: ["width", "height"], label: "Size", prefixes: ["W", "H"], sep: "×", top: true, pixels: true, when: isMode("target_mode", "width+height") },
+      { widget: "edge_length", label: "Edge", suffix: "px", when: isMode("target_mode", "longest_edge", "shortest_edge") },
+      { widget: "megapixels", label: "Budget", suffix: "MP", when: isMode("target_mode", "megapixels") },
+      { widget: "scale_factor", label: "Scale", suffix: "×", when: isMode("target_mode", "scale_factor") },
+      { widget: "keep_proportion", label: "Fit", kind: "segment", labels: { cover_crop: "cover" }, when: readsFit },
+      { widget: "fill_color", label: "Fill", kind: "color", when: readsFill },
+      { widget: "divisible_by", label: "Multiple" },
+      { widget: "interpolation", label: "Filter", kind: "select" },
     ],
   },
   // One node, many small jobs: a new job is a new choice in the list, and
   // its own rows show only while it is picked.
   AUSBOSS_NODES_ImageToolbox: {
     minWidth: 280,
-    resetUnknown: { width: 512, height: 512, position: "top left", move_right: 0, move_down: 0 },
+    resetUnknown: { width: 512, height: 512, position: "左上角", move_right: 0, move_down: 0 },
     rows: [
-      { widget: "job", label: "任务", kind: "select" },
-      { widget: "pieces", label: "切片数", when: isMode("job", "split sheet at gaps") },
-      { widget: "width", label: "宽度", suffix: "px", when: isMode("job", "cut a piece") },
-      { widget: "height", label: "高度", suffix: "px", when: isMode("job", "cut a piece") },
-      { widget: "position", label: "位置", kind: "select", when: isMode("job", "cut a piece") },
-      { widget: "move_right", label: "右移", suffix: "px", when: isMode("job", "cut a piece") },
-      { widget: "move_down", label: "下移", suffix: "px", when: isMode("job", "cut a piece") },
+      { widget: "job", label: "Job", kind: "select" },
+      { widget: "pieces", label: "Pieces", when: isMode("job", "按间距切分图块") },
+      { widget: "width", label: "Width", suffix: "px", when: isMode("job", "裁剪一块") },
+      { widget: "height", label: "Height", suffix: "px", when: isMode("job", "裁剪一块") },
+      { widget: "position", label: "Position", kind: "select", when: isMode("job", "裁剪一块") },
+      { widget: "move_right", label: "右移", suffix: "px", when: isMode("job", "裁剪一块") },
+      { widget: "move_down", label: "下移", suffix: "px", when: isMode("job", "裁剪一块") },
     ],
   },
   AUSBOSS_NODES_PauseShot: { minWidth: 260, first: true, hide: ["view"], socketless: ["view"], rows: [
-    { widget: "pause", label: "暂停", onText: "等我取景", offText: "直接运行" },
+    { widget: "pause", label: "Pause", onText: "等我操作", offText: "自动跑完" },
   ] },
   AUSBOSS_NODES_PhotoCamera: {
     minWidth: 260,
     rows: [
-      { widget: "fov", label: "镜头", suffix: "°", step: 1, decimals: 1, title: "照片横向有多宽，单位为度。把 MoGe 的“获取视角”接到这里。" },
-      { group: "advanced", label: "更多" },
+      { widget: "fov", label: "Lens", suffix: "°", step: 1, decimals: 1, title: "照片的广角范围，以角度计。在此接入 MoGe 的 Get FoV。" },
+      { group: "advanced", label: "More" },
       { widget: "pad_factor", label: "裁剪边距", suffix: "×", step: 0.05, decimals: 2, group: "advanced" },
-      { widget: "canvas_width", label: "360 宽", suffix: "px", step: 256, snap: true, group: "advanced" },
+      { widget: "canvas_width", label: "360 width", suffix: "px", step: 256, snap: true, group: "advanced" },
     ],
   },
   AUSBOSS_NODES_EditLock: {
     minWidth: 300,
     rows: [
-      { widget: "lock", label: "锁定", kind: "segment",
-        titles: { auto: "锁住没动过的部分；整张图都变了就让位", always: "整张图都变了也照样锁住", off: "什么都不做" } },
-      { widget: "tolerance", label: "容差", decimals: 2, suffix: "×" },
+      { widget: "lock", label: "Lock", kind: "segment",
+        titles: { auto: "锁定未改动的部分；整张图变化时自动让位", always: "整张图变化时也锁定", off: "不操作" } },
+      { widget: "tolerance", label: "Tolerance", decimals: 2, suffix: "×" },
     ],
   },
   AUSBOSS_NODES_EditLockRestore: {
     minWidth: 300,
     rows: [
-      { widget: "feather", label: "羽化", suffix: "px" },
-      { widget: "remove_tint", label: "去掉粉色调" },
+      { widget: "feather", label: "Feather", suffix: "px" },
+      { widget: "remove_tint", label: "去除色偏" },
     ],
   },
   AUSBOSS_NODES_ColorMatch: {
     minWidth: 300,
     rows: [
-      { widget: "strength", label: "强度" },
-      { widget: "method", label: "方法", kind: "segment", labels: { histogram: "hist" }, titles: { histogram: "histogram" } },
+      { widget: "strength", label: "Strength" },
+      { widget: "method", label: "Method", kind: "segment", labels: { histogram: "hist" }, titles: { histogram: "histogram" } },
       { panel: colorMatchMethodHint, height: 28 },
-      { widget: "reference_mode", label: "参考", kind: "segment", labels: { reference: "reference", first_frame: "首帧" } },
-      { widget: "invert_mask", label: "反转遮罩" },
+      { widget: "reference_mode", label: "Reference", kind: "segment", labels: { reference: "reference", first_frame: "首帧" } },
+      { widget: "invert_mask", label: "反转 mask" },
     ],
   },
   // One number to set: the megapixels of the finished picture, in half
@@ -221,21 +232,21 @@ const CARDS = {
   AUSBOSS_NODES_TiledUpscale: {
     minWidth: 300,
     rows: [
-      { widget: "megapixels", label: "百万像素", suffix: "MP", step: 0.5, snap: true, decimals: 1, title: "成图尺寸。0 表示保持图片原尺寸。" },
-      { group: "advanced", label: "更多" },
-      { widget: "tile_megapixels", label: "分块大小", suffix: "MP", step: 0.5, snap: true, decimals: 1, group: "advanced" },
-      { widget: "overlap", label: "重叠", suffix: "px", group: "advanced" },
-      { widget: "multiple", label: "倍数", snap: true, step: 8, group: "advanced" },
+      { widget: "megapixels", label: "Megapixels", suffix: "MP", step: 0.5, snap: true, decimals: 1, title: "成品图的尺寸。设为 0 则保持原图尺寸。" },
+      { group: "advanced", label: "More" },
+      { widget: "tile_megapixels", label: "分块尺寸", suffix: "MP", step: 0.5, snap: true, decimals: 1, group: "advanced" },
+      { widget: "overlap", label: "Overlap", suffix: "px", group: "advanced" },
+      { widget: "multiple", label: "Multiple", snap: true, step: 8, group: "advanced" },
       { widget: "max_growth", label: "重绘上限", suffix: "×", decimals: 1, group: "advanced" },
     ],
   },
-  AUSBOSS_NODES_TiledUpscaleStitch: { minWidth: 260, rows: [{ widget: "keep_colors", label: "保持颜色" }] },
+  AUSBOSS_NODES_TiledUpscaleStitch: { minWidth: 260, rows: [{ widget: "keep_colors", label: "保留色彩" }] },
   AUSBOSS_NODES_StitchInpaint: {
     minWidth: 300,
     // A workflow saved before Seam existed holds the card's own empty value
     // in the slot Seam now takes; it loads as classic. One saved with Seam
     // holds it in Paste onto's slot, and loads as crop.
-    resetUnknown: { seam: "classic", paste_onto: "crop", follow_changes: false },
+    resetUnknown: { seam: "classic", paste_onto: "crop", follow_changes: false, seamless_edges: false },
     // Seam and Paste onto have no row and no socket: the gear menu sets them.
     hide: ["seam", "paste_onto"],
     socketless: ["seam", "paste_onto"],
@@ -243,7 +254,8 @@ const CARDS = {
     rows: [
       { widget: "color_match", label: "色调匹配" },
       { widget: "fix_edge_halo", label: "修复边缘光晕", mute: isBlendIn, muteTitle: SEAM_MUTE_TITLES.fix_edge_halo },
-      { widget: "follow_changes", label: "跟随变化", mute: isBlendIn, muteTitle: SEAM_MUTE_TITLES.follow_changes },
+      { widget: "follow_changes", label: "跟随改动", mute: isBlendIn, muteTitle: SEAM_MUTE_TITLES.follow_changes },
+      { widget: "seamless_edges", label: "Seamless", mute: isBlendIn, muteTitle: SEAM_MUTE_TITLES.seamless_edges },
     ],
   },
   AUSBOSS_NODES_CropForInpaint: {
@@ -253,19 +265,19 @@ const CARDS = {
     // default and what an API prompt without keep_inside runs with.
     resetUnknown: { keep_inside: true },
     rows: [
-      { widget: "context_factor", label: "前后文", suffix: "×" },
-      { widget: "keep_inside", label: "不超出画面" },
-      { widget: "blend_pixels", label: "混合", suffix: "px" },
-      { widget: "output_multiple", label: "倍数" },
-      { widget: "mask_grow", label: "扩张", suffix: "px" },
-      { widget: "mask_blur", label: "模糊" },
-      { widget: "invert_mask", label: "反转遮罩" },
-      { group: "advanced", label: "目标尺寸（扩展）" },
+      { widget: "context_factor", label: "Context", suffix: "×" },
+      { widget: "keep_inside", label: "保持在画面内" },
+      { widget: "blend_pixels", label: "Blend", suffix: "px" },
+      { widget: "output_multiple", label: "Multiple" },
+      { widget: "mask_grow", label: "Grow", suffix: "px" },
+      { widget: "mask_blur", label: "Blur" },
+      { widget: "invert_mask", label: "反转 mask" },
+      { group: "advanced", label: "目标尺寸、扩边" },
       { widget: "context_pixels", label: "额外上下文", suffix: "px", group: "advanced" },
       { widget: "target_width", label: "目标宽度", suffix: "px", group: "advanced" },
       { widget: "target_height", label: "目标高度", suffix: "px", group: "advanced" },
-      { widget: "target_megapixels", label: "目标", suffix: "MP", group: "advanced" },
-      { widget: "rescale_algorithm", label: "重缩放", kind: "segment", group: "advanced" },
+      { widget: "target_megapixels", label: "Target", suffix: "MP", group: "advanced" },
+      { widget: "rescale_algorithm", label: "Rescale", kind: "segment", group: "advanced" },
       { widget: "extend_left", label: "向左扩展", suffix: "px", group: "advanced" },
       { widget: "extend_right", label: "向右扩展", suffix: "px", group: "advanced" },
       { widget: "extend_up", label: "向上扩展", suffix: "px", group: "advanced" },
@@ -278,23 +290,28 @@ const CARDS = {
     // value where preview now sits; it loads on, the node's default. One
     // saved by 2.x before Max hole size existed holds the card's there; it
     // loads 0, no limit, as the node ran then. detail_range and fix_threshold
-    // came later still; older saves hold the card's value there.
-    resetUnknown: { preview: true, max_hole_size: 0, detail_range: 12, fix_threshold: 0.01 },
+    // came later still, and Remove specks, Close gaps and the two time rows
+    // after them; older saves hold the card's value there.
+    resetUnknown: { preview: true, max_hole_size: 0, detail_range: 12, fix_threshold: 0.01, remove_specks: 0, close_gaps: 0, grow_frames: 0, smooth_frames: 0 },
     rows: [
       { widget: "expand", label: "Expand", suffix: "px" },
       { widget: "blur", label: "Blur" },
-      { group: "advanced", label: "更多" },
-      { widget: "fill_holes", label: "填补空洞", group: "advanced" },
-      { widget: "max_hole_size", label: "最大空洞尺寸", suffix: "%", group: "advanced",
-        mute: (values) => values.fill_holes !== true, muteTitle: "只在「填补空洞」开着时生效。" },
+      { group: "advanced", label: "More" },
+      { widget: "fill_holes", label: "填充孔洞", group: "advanced" },
+      { widget: "max_hole_size", label: "最大孔洞", suffix: "%", group: "advanced",
+        mute: (values) => values.fill_holes !== true, muteTitle: "仅在「填充孔洞」开启时生效。" },
+      { widget: "remove_specks", label: "清除斑点", suffix: "%", group: "advanced" },
+      { widget: "close_gaps", label: "弥合间隙", suffix: "px", group: "advanced" },
       { widget: "smooth", label: "Smooth", suffix: "px", group: "advanced" },
-      { widget: "black_point", label: "黑场", group: "advanced" },
-      { widget: "white_point", label: "白场", group: "advanced" },
+      { widget: "grow_frames", label: "时间扩张", suffix: "fr", group: "advanced" },
+      { widget: "smooth_frames", label: "时间平滑", suffix: "fr", group: "advanced" },
+      { widget: "black_point", label: "黑点", group: "advanced" },
+      { widget: "white_point", label: "白点", group: "advanced" },
       { widget: "edge_refine", label: "Edge", kind: "segment", labels: { "guided filter": "guided" }, group: "advanced" },
       { widget: "detail_range", label: "细节范围", group: "advanced",
-        mute: (values) => values.edge_refine === "off", muteTitle: "只在「边缘」开着时生效。" },
-      { widget: "fix_threshold", label: "修正阈值", group: "advanced",
-        mute: (values) => values.edge_refine !== "matting", muteTitle: "只在「边缘」为「抠像」时生效。" },
+        mute: (values) => values.edge_refine === "off", muteTitle: "仅在「边缘」开启时生效。" },
+      { widget: "fix_threshold", label: "修复阈值", group: "advanced",
+        mute: (values) => values.edge_refine !== "matting", muteTitle: "仅在「边缘」为 matting 时生效。" },
     ],
   },
   // The settings of Image Folder. Its gallery (js/image_folder) sits under
@@ -304,16 +321,16 @@ const CARDS = {
   AUSBOSS_NODES_ImageFolder: {
     minWidth: 320, first: true, hide: ["pictures"], socketless: ["pictures"],
     rows: [
-      { widget: "source", label: "来源", kind: "segment", labels: PANEL_LABELS.sources },
-      { widget: "folder", label: "文件夹", placeholder: "文件夹本身",
-        button: { text: "Browse", title: "选择 ComfyUI 的 input 或 output 目录里的一个文件夹。",
+      { widget: "source", label: "From", kind: "segment", labels: PANEL_LABELS.sources },
+      { widget: "folder", label: "Folder", placeholder: "文件夹本身",
+        button: { text: "Browse", title: "选择 ComfyUI 的 input 或 output 文件夹内的一个目录。",
           onClick: (node, state) => node.__ausbossImageFolder?.browse(state?.root?.querySelector(".ausboss-card-btn")) } },
-      { widget: "subfolders", label: "子文件夹" },
-      { widget: "sort", label: "顺序", kind: "select" },
-      { widget: "run", label: "运行", kind: "segment" },
-      { widget: "position", label: "图片", when: (values) => values.run === "one per run" },
-      { widget: "after_run", label: "运行之后", kind: "segment", when: (values) => values.run === "one per run" },
-      { widget: "at_the_end", label: "最后", kind: "segment", when: (values) => values.run === "one per run" },
+      { widget: "subfolders", label: "Subfolders" },
+      { widget: "sort", label: "Order", kind: "select" },
+      { widget: "run", label: "Run", kind: "segment" },
+      { widget: "position", label: "Picture", when: (values) => values.run === "每次运行" },
+      { widget: "after_run", label: "运行后", kind: "segment", when: (values) => values.run === "每次运行" },
+      { widget: "at_the_end", label: "最后", kind: "segment", when: (values) => values.run === "每次运行" },
     ],
   },
   // The settings of Mask by Touch. Its picture (js/mask_by_touch) sits above
@@ -323,19 +340,19 @@ const CARDS = {
   AUSBOSS_NODES_MaskByTouch: {
     minWidth: 400, hide: ["touches", "ask"], socketless: ["touches", "ask"],
     rows: [
-      { widget: "grow", label: "扩张", suffix: "px" },
+      { widget: "grow", label: "Grow", suffix: "px" },
       // Half a pixel a step, a tenth with Shift.
-      { widget: "soften", label: "柔化", suffix: "px", step: 0.5, decimals: 1 },
+      { widget: "soften", label: "Soften", suffix: "px", step: 0.5, decimals: 1 },
       // Off, or the model file that does it. With one file it reads off | on;
       // with more, each by its own name.
-      { widget: "fine_edges", label: "边缘细化", labels: fineEdgeLabel },
-      { group: "advanced", label: "更多" },
-      { widget: "smooth", label: "平滑", suffix: "px", group: "advanced" },
-      { widget: "fill_holes", label: "填补小空洞", group: "advanced" },
-      { widget: "invert", label: "反相", group: "advanced" },
-      { widget: "if_nothing", label: "如果什么都没找到", kind: "segment", group: "advanced" },
+      { widget: "fine_edges", label: "精细边缘", labels: fineEdgeLabel },
+      { group: "advanced", label: "More" },
+      { widget: "smooth", label: "Smooth", suffix: "px", group: "advanced" },
+      { widget: "fill_holes", label: "填充小孔", group: "advanced" },
+      { widget: "invert", label: "Invert", group: "advanced" },
+      { widget: "if_nothing", label: "若无结果", kind: "segment", group: "advanced" },
       // What a different picture coming in does to the picks.
-      { widget: "new_picture", label: "新图片", kind: "segment", group: "advanced" },
+      { widget: "new_picture", label: "新图", kind: "segment", group: "advanced" },
       { widget: "free_vram", label: "释放显存", group: "advanced" },
     ],
   },
@@ -346,58 +363,69 @@ const CARDS = {
   AUSBOSS_NODES_LayoutBoxes: {
     minWidth: 360, first: true, hide: ["layout"],
     rows: [
-      { pair: ["width", "height"], label: "画布", prefixes: ["W", "H"], sep: "×", top: true, snap: true, linkedBy: ["background"] },
+      { pair: ["width", "height"], label: "Canvas", prefixes: ["W", "H"], sep: "×", top: true, snap: true, linkedBy: ["background"] },
     ],
   },
   AUSBOSS_NODES_MaskByName: {
     minWidth: 300, first: true,
     rows: [
-      { widget: "name", label: "查找" },
-      { widget: "several", label: "如果有多张", kind: "segment" },
-      { widget: "grow", label: "扩张", suffix: "px" },
-      { widget: "soften", label: "柔化", suffix: "px" },
-      { widget: "if_nothing", label: "如果什么都没找到", kind: "segment" },
-      { group: "advanced", label: "更多" },
-      { widget: "threshold", label: "置信度", group: "advanced" },
-      { widget: "fill_holes", label: "填充空洞", group: "advanced" },
+      { widget: "name", label: "Find" },
+      { widget: "several", label: "若有多个", kind: "segment" },
+      { widget: "grow", label: "Grow", suffix: "px" },
+      { widget: "soften", label: "Soften", suffix: "px" },
+      { widget: "if_nothing", label: "若无结果", kind: "segment" },
+      { group: "advanced", label: "More" },
+      { widget: "threshold", label: "Sureness", group: "advanced" },
+      { widget: "fill_holes", label: "填充孔洞", group: "advanced" },
       { widget: "free_vram", label: "释放显存", group: "advanced" },
     ],
   },
   AUSBOSS_NODES_FrameInterpolate: {
     minWidth: 300,
     rows: [
-      { pair: ["source_fps", "target_fps"], label: "帧率", sep: "→", top: true },
-      { widget: "method", label: "方法", kind: "select", labels: { "optical flow (requires cached RAFT weights)": "光流（RAFT）" } },
-      { widget: "scene_cut_threshold", label: "场景切换" },
-      { widget: "batch_size", label: "批大小" },
+      { pair: ["source_fps", "target_fps"], label: "FPS", sep: "→", top: true },
+      { widget: "method", label: "Method", kind: "select", labels: { "optical flow (requires cached RAFT weights)": "光流 (RAFT)" } },
+      { widget: "scene_cut_threshold", label: "镜头切换" },
+      { widget: "batch_size", label: "Batch" },
+    ],
+  },
+  // Video Pieces: how a long clip is cut into pieces for a loop. Scene cut
+  // only means something while pieces start at cuts.
+  AUSBOSS_NODES_VideoPieces: {
+    minWidth: 300,
+    rows: [
+      { widget: "piece_frames", label: "Piece" },
+      { widget: "shared_frames", label: "Shared" },
+      { widget: "split_at_cuts", label: "切镜时", onText: "新建片段", offText: "继续衔接" },
+      { widget: "scene_cut_threshold", label: "镜头切换", when: (values) => values.split_at_cuts },
     ],
   },
   AUSBOSS_NODES_FlashVSRUpscale: {
     minWidth: 340,
     rows: [
-      { widget: "model", label: "模型", kind: "select" },
-      { widget: "scale", label: "缩放", suffix: "×", decimals: 2 },
-      { widget: "color_match", label: "保持颜色" },
+      { widget: "model", label: "Model", kind: "select" },
+      { widget: "scale", label: "Scale", suffix: "×", decimals: 2 },
+      { widget: "color_match", label: "保留色彩" },
     ],
   },
   AUSBOSS_NODES_AlignImage: {
     minWidth: 300,
     rows: [
-      { widget: "mode", label: "模式", kind: "segment" },
-      { widget: "multiple", label: "倍数" },
-      { widget: "crop_position", label: "锚点", kind: "select", when: isMode("mode", "crop") },
-      { widget: "pad_position", label: "锚点", kind: "select", when: isMode("mode", "pad") },
-      { widget: "pad_fill", label: "扩边填充", kind: "segment", when: isMode("mode", "pad") },
-      { widget: "pad_color", label: "扩边颜色", kind: "color", when: (values) => values.mode === "pad" && values.pad_fill === "color" },
+      { widget: "mode", label: "Mode", kind: "segment" },
+      { widget: "multiple", label: "Multiple" },
+      { widget: "crop_position", label: "Anchor", kind: "select", when: isMode("mode", "crop") },
+      { widget: "pad_position", label: "Anchor", kind: "select", when: isMode("mode", "pad") },
+      { widget: "pad_fill", label: "填充方式", kind: "segment", when: isMode("mode", "pad") },
+      { widget: "pad_color", label: "填充颜色", kind: "color", when: (values) => values.mode === "pad" && values.pad_fill === "color" },
     ],
   },
   AUSBOSS_NODES_RealignToSource: {
     minWidth: 300,
     rows: [
-      { widget: "fit", label: "适配", kind: "segment",
-        titles: { "zoom + shift": "横向、纵向各自缩放再加平移：Qwen 编辑常见的漂移", affine: "再加一点旋转或错切" } },
+      { widget: "fit", label: "Fit", kind: "segment",
+        titles: { "zoom + shift": "水平与垂直独立缩放再加平移：Qwen 编辑时的漂移方式", affine: "同时带轻微旋转或剪切" } },
       { widget: "empty_fill", label: "空白填充", kind: "segment",
-        titles: { edge: "拉伸最近的边缘像素", source: "原图自己的像素", gray: "纯色 #808080，留给一趟局部重绘" } },
+        titles: { edge: "拉伸最近边缘像素", source: "使用原图像素", gray: "纯 #808080，用于 inpaint 阶段" } },
       { widget: "max_zoom", label: "最大缩放", suffix: "%" },
     ],
   },
@@ -407,9 +435,9 @@ const CARDS = {
     minWidth: 300,
     rows: [{ widget: "expression", label: "f(a, b, c)", placeholder: "a + b" }],
   },
-  AUSBOSS_NODES_SelectEveryNth: { minWidth: 280, rows: [{ widget: "nth", label: "每隔几个" }, { widget: "offset", label: "偏移" }] },
-  AUSBOSS_NODES_SplitBatch: { minWidth: 280, rows: [{ widget: "index", label: "切分点" }] },
-  AUSBOSS_NODES_MergeBatches: { minWidth: 300, rows: [{ widget: "on_mismatch", label: "不匹配", kind: "segment", labels: { "resize to a": "match a", "resize to b": "match b" }, titles: { "resize to a": "把 b 缩放到 a 的尺寸", "resize to b": "把 a 缩放到 b 的尺寸", error: "中止本次运行" } }] },
+  AUSBOSS_NODES_SelectEveryNth: { minWidth: 280, rows: [{ widget: "nth", label: "每隔 N 个" }, { widget: "offset", label: "Offset" }] },
+  AUSBOSS_NODES_SplitBatch: { minWidth: 280, rows: [{ widget: "index", label: "在此切分" }] },
+  AUSBOSS_NODES_MergeBatches: { minWidth: 300, rows: [{ widget: "on_mismatch", label: "Mismatch", kind: "segment", labels: { "resize to a": "match a", "resize to b": "match b" }, titles: { "resize to a": "将 b 缩放到 a 的尺寸", "resize to b": "将 a 缩放到 b 的尺寸", error: "停止运行" } }] },
   // Like ComfyUI's own Primitive node, both take over the limits of the
   // input they are wired to: wired to a sampler's denoise, Float stops at 1.
   // A new box also takes the value of the first input it is wired to
@@ -417,17 +445,17 @@ const CARDS = {
   // picks the look; big is one large centred number.
   AUSBOSS_NODES_Integer: {
     minWidth: 260, takesWired: "value", look: textLook, corner: numberLookCorner,
-    rows: [{ widget: "value", label: "数值", limits: wiredLimits, looks: { big: { height: 56 } } }],
+    rows: [{ widget: "value", label: "Value", limits: wiredLimits, looks: { big: { height: 56 } } }],
   },
   AUSBOSS_NODES_Float: {
     minWidth: 260, takesWired: "value", look: textLook, corner: numberLookCorner,
-    rows: [{ widget: "value", label: "数值", decimals: 3, trimZeros: true, limits: wiredLimits, looks: { big: { height: 56 } } }],
+    rows: [{ widget: "value", label: "Value", decimals: 3, trimZeros: true, limits: wiredLimits, looks: { big: { height: 56 } } }],
   },
   // The gear picks the look; big is a compact field of large centred
   // letters, for a word or two over a picture.
   AUSBOSS_NODES_Text: {
     minWidth: 300, look: textLook, corner: textLookCorner,
-    rows: [{ widget: "text", kind: "textarea", placeholder: "提示词、说明文字或共用文本", height: 100, grow: true,
+    rows: [{ widget: "text", kind: "textarea", placeholder: "提示词、描述或共享文本", height: 100, grow: true,
       looks: { big: { height: 62, placeholder: "在此输入" } } }],
   },
   // One line for each run. The three settings under the box say where a run
@@ -435,17 +463,17 @@ const CARDS = {
   AUSBOSS_NODES_TextLines: {
     minWidth: 320,
     rows: [
-      { widget: "text", kind: "textarea", placeholder: "每次运行一行", height: 100, grow: true },
-      { widget: "split", label: "切分位置", kind: "segment" },
-      { widget: "remove_numbering", label: "编号", onText: "remove", offText: "keep" },
-      { widget: "limit", label: "上限" },
+      { widget: "text", kind: "textarea", placeholder: "每行一次运行", height: 100, grow: true },
+      { widget: "split", label: "分隔方式", kind: "segment" },
+      { widget: "remove_numbering", label: "Numbering", onText: "remove", offText: "keep" },
+      { widget: "limit", label: "Limit" },
     ],
   },
   // The seed arrives on a socket (forceInput), so the card is the prompt
   // alone, with its {a|b} choice sets.
   AUSBOSS_NODES_PromptVariations: {
     minWidth: 300,
-    rows: [{ widget: "text", kind: "textarea", placeholder: "一位穿 {红|蓝|绿} {毛衣|外套} 的女性。每组里挑一个。", height: 100, grow: true }],
+    rows: [{ widget: "text", kind: "textarea", placeholder: "A woman in a {red|blue|green} {sweater|jacket}. One choice is picked from each set.", height: 100, grow: true }],
   },
   // All the words go in the box, and the strip under it shows when each
   // moment plays. The pictures, the video, the voice and the song arrive on
@@ -462,51 +490,60 @@ const CARDS = {
       // node wrote and sends an edit made there instead (js/shared/h3_full_prompt.mjs).
       { panel: promptTabs, height: 30 },
       { panel: simpleEditedNote, height: 30, when: (values, node) => promptTab(node) !== FULL && isEdited(values) },
-      { section: "H3 收到的内容", when: (values, node) => promptTab(node) === FULL },
+      { section: "H3 接收内容", when: (values, node) => promptTab(node) === FULL },
       { panel: fullPromptBox, height: 210, grow: true, when: (values, node) => promptTab(node) === FULL },
-      { section: "发生了什么", when: (values, node) => promptTab(node) !== FULL },
+      { section: "将发生的内容", when: (values, node) => promptTab(node) !== FULL },
       {
         when: (values, node) => promptTab(node) !== FULL,
         widget: "script", kind: "textarea", height: 118, grow: true,
-        placeholder: "写清楚发生什么，每件事一行。图片 1 是 @1。空一行表示切到新场景。\n\n换人：留空，或写清谁上。想要新造型可单独写一行：@1 看起来像金发、穿黑色卫衣的女人。",
+        placeholder: "描述将发生什么，每行一件事。图片 1 为 @1。空行切到新场景。\n\n替换：留空则替换所有人，或指定替换对象。可选的新外观写在单独一行：@1 看起来是一个金发、穿黑色连帽衫的女性。",
       },
       { panel: momentStrip, height: 76, when: (values, node) => promptTab(node) !== FULL && !swapReadingShows(values, node) },
       // A swap shows how its lines were read instead: the cast H3 gets, or plain words.
       { panel: swapReadingFolded, height: 44, when: (values, node) => promptTab(node) !== FULL && swapReadingShows(values, node) && !swapReadingOpen(node) },
       { panel: swapReading, height: 150, when: (values, node) => promptTab(node) !== FULL && swapReadingShows(values, node) && swapReadingOpen(node) },
-      { widget: "sound", label: "声音", placeholder: "（例如雨点打在窗上的声音）", when: (values, node) => promptTab(node) !== FULL },
-      { widget: "music", label: "音乐", placeholder: "（例如慢节奏的钢琴）", when: (values, node) => promptTab(node) !== FULL },
+      { widget: "sound", label: "Sound", placeholder: "（例如 雨点打窗）", when: (values, node) => promptTab(node) !== FULL },
+      { widget: "music", label: "Music", placeholder: "（例如 慢板钢琴）", when: (values, node) => promptTab(node) !== FULL },
       { section: "图片与设置" },
       // The row is there once a picture or a video is plugged in.
       { panel: castChips, height: 30, when: (values, node) => castChipNames(node).length > 0 },
-      { widget: "seconds", label: "时长", suffix: "s", readOnlyText: (node, values) => clipSetsDuration(node, values) ? "来自片段" : "", readOnlyTitle: "这个视频任务用的是接进来的片段，所以「时长」不起作用。" },
-      { widget: "camera", label: "机位", kind: "select", labels: cameraChoiceLabel },
-      { widget: "look", label: "外观", kind: "select" },
-      { group: "more", label: "更多" },
-      { widget: "song_start", label: "歌曲起点", suffix: "s", decimals: 1, trimZeros: true, group: "more" },
-      { widget: "cut_on_beat", label: "按节拍切", group: "more" },
-      { widget: "language", label: "语言", group: "more" },
-      { widget: "clip_sound", label: "片段原声", group: "more" },
+      { widget: "seconds", label: "Length", suffix: "s", readOnlyText: (node, values) => clipSetsDuration(node, values) ? "来自视频片段" : "", readOnlyTitle: "该视频任务使用传入的视频片段，因此不使用「时长」。" },
+      { widget: "camera", label: "Camera", kind: "select", labels: cameraChoiceLabel },
+      { widget: "look", label: "Look", kind: "select" },
+      { group: "more", label: "More" },
+      { widget: "song_start", label: "歌曲起始", suffix: "s", decimals: 1, trimZeros: true, group: "more" },
+      { widget: "cut_on_beat", label: "按节拍切换", group: "more" },
+      { widget: "language", label: "Language", group: "more" },
+      { widget: "clip_sound", label: "片段自带音频", group: "more" },
       { widget: "tidy", label: "整理我的台词", group: "more" },
+    ],
+  },
+  // The upscaler file and the new short edge; the clip, its sound and the
+  // audio VAE arrive on sockets.
+  AUSBOSS_NODES_H3UpscaleLatent: {
+    minWidth: 300,
+    rows: [
+      { widget: "upscale_model", label: "Upscaler", kind: "select" },
+      { widget: "short_edge", label: "短边", suffix: "px" },
     ],
   },
   // Saved by a 1.x release, these two hold that empty value too and open
   // with preview on, like Mask Refine.
-  AUSBOSS_NODES_SelectFrame: { minWidth: 280, first: true, resetUnknown: { preview: true }, rows: [{ widget: "frame_number", label: "帧" }] },
-  AUSBOSS_NODES_LaMaInpaint: { minWidth: 280, first: true, resetUnknown: { preview: true }, rows: [{ widget: "model", label: "模型", kind: "select" }] },
+  AUSBOSS_NODES_SelectFrame: { minWidth: 280, first: true, resetUnknown: { preview: true }, rows: [{ widget: "frame_number", label: "Frame" }] },
+  AUSBOSS_NODES_LaMaInpaint: { minWidth: 280, first: true, resetUnknown: { preview: true }, rows: [{ widget: "model", label: "Model", kind: "select" }] },
   AUSBOSS_NODES_Krea2OutpaintModelPatch: {
     minWidth: 320,
     rows: [
-      { widget: "placement", label: "参考", kind: "segment", labels: { "source rectangle": "源矩形", "whole canvas": "整张画布" } },
-      { widget: "kv_cache", label: "KV 缓存", onText: "每次运行一次", offText: "每一步" },
+      { widget: "placement", label: "Reference", kind: "segment", labels: { "source rectangle": "源矩形", "whole canvas": "整画布" } },
+      { widget: "kv_cache", label: "KV cache", onText: "每次运行", offText: "每步" },
     ],
   },
   AUSBOSS_NODES_Krea2Encode: {
     minWidth: 320,
     rows: [
-      { widget: "prompt", kind: "textarea", placeholder: "提示词 —— 描述整张成图", height: 96, grow: true },
-      { widget: "negative_prompt", kind: "textarea", placeholder: "反向提示词（CFG 为 1 时忽略）", height: 44 },
-      { widget: "vlm_reference", label: "VLM 参考", title: "开启时视觉塔也能看到参考图。AnyPaint 配整张画布参考时打开；Registered Outpaint 配源矩形参考时关闭。以适配器约定的条件方式为准。" },
+      { widget: "prompt", kind: "textarea", placeholder: "提示词 - 描述整张成品画布", height: 96, grow: true },
+      { widget: "negative_prompt", kind: "textarea", placeholder: "负向提示词（CFG 1 时忽略）", height: 44 },
+      { widget: "vlm_reference", label: "VLM 参考", title: "开启时，视觉塔也会看到参考图。整画布参考的 AnyPaint 用开；源矩形参考的 Registered Outpaint 用关。需匹配 adapter 的 conditioning 契约。" },
     ],
   },
   AUSBOSS_NODES_LoadVideo: {
@@ -515,10 +552,10 @@ const CARDS = {
     // still show them as fields.
     minWidth: 320, first: true, hide: ["upload", "every_nth", "max_frames"],
     rows: [
-      { widget: "video", label: "来源", kind: "select", preview: { kind: "video", url: viewUrl },
-        button: { text: PANEL_LABELS.load, title: "把视频上传到 ComfyUI 的 input 目录", onClick: (node) => node.widgets?.find((w) => w.name === "upload")?.callback?.() } },
-      { widget: "custom_width", label: "宽度", suffix: "px", title: "0 保留源宽度；只设一边可保持比例。" },
-      { widget: "custom_height", label: "高度", suffix: "px", title: "0 表示沿用源高度；只设一边才能保住比例。" },
+      { widget: "video", label: "Source", kind: "select", preview: { kind: "video", url: viewUrl },
+        button: { text: PANEL_LABELS.load, title: "将视频上传到 ComfyUI 的 input 目录", onClick: (node) => node.widgets?.find((w) => w.name === "upload")?.callback?.() } },
+      { widget: "custom_width", label: "Width", suffix: "px", title: "0 表示保持源宽度；只设一边可保持宽高比。" },
+      { widget: "custom_height", label: "Height", suffix: "px", title: "0 表示保持源高度；只设一边可保持宽高比。" },
     ],
   },
   AUSBOSS_NODES_LoadAudio: {
@@ -529,10 +566,10 @@ const CARDS = {
     // Older saves hand clean_up the upload button's empty value.
     resetUnknown: { clean_up: false },
     rows: [
-      { widget: "audio", label: "来源", kind: "select",
-        button: { text: PANEL_LABELS.load, title: "把声音文件上传到 ComfyUI 的 input 文件夹", onClick: (node) => node.widgets?.find((w) => w.name === "upload")?.callback?.() } },
-      { widget: "clean_up", label: "清理", onText: PANEL_LABELS.on, offText: PANEL_LABELS.off,
-        title: "用于人声录音。开启后会剪掉开头和结尾的安静部分，去掉嗡嗡声和嘶嘶声，并让音量保持均匀。关闭则按原样输出声音。" },
+      { widget: "audio", label: "Source", kind: "select",
+        button: { text: PANEL_LABELS.load, title: "将音频文件上传到 ComfyUI 的 input 目录", onClick: (node) => node.widgets?.find((w) => w.name === "upload")?.callback?.() } },
+      { widget: "clean_up", label: "清理音频", onText: PANEL_LABELS.on, offText: PANEL_LABELS.off,
+        title: "用于人声录音。开启时会剪掉首尾静音、去除哼声和嘶嘶声，并均匀音量。关闭则原样输出。" },
     ],
   },
   // Load Image: the file, then where it is in the folder and the size it
@@ -542,54 +579,54 @@ const CARDS = {
   AUSBOSS_NODES_LoadImage: {
     minWidth: 320, first: true, hide: ["upload"],
     rows: [
-      { widget: "image", label: "来源", kind: "select", preview: { kind: "image", url: viewUrl },
-        button: { text: PANEL_LABELS.load, title: "把图片上传到 ComfyUI 的 input 目录", onClick: (node) => node.widgets?.find((w) => w.name === "upload")?.callback?.() } },
+      { widget: "image", label: "Source", kind: "select", preview: { kind: "image", url: viewUrl },
+        button: { text: PANEL_LABELS.load, title: "将图片上传到 ComfyUI 的 input 目录", onClick: (node) => node.widgets?.find((w) => w.name === "upload")?.callback?.() } },
       { panel: loadImageStrip, height: 26 },
       { panel: loadImagePreview, height: 72 },
-      { widget: "size", label: "尺寸", kind: "select" },
-      { widget: "megapixels", label: "百万像素", suffix: "MP", when: isMode("size", "megapixels") },
-      { widget: "longest_side", label: "最长边", suffix: "px", when: isMode("size", "longest side") },
-      { widget: "scale", label: "缩放", suffix: "\u00d7", when: isMode("size", "scale") },
-      { widget: "ratio", label: "比例", kind: "select", when: isMode("size", "crop to ratio") },
-      { widget: "width", label: "宽度", suffix: "px", when: loadImageUsesBox },
-      { widget: "height", label: "高度", suffix: "px", when: loadImageUsesBox },
-      { widget: "crop_from", label: "保留", kind: "select", when: isMode("size", "crop to fill", "crop", "crop to ratio") },
+      { widget: "size", label: "Size", kind: "select" },
+      { widget: "megapixels", label: "Megapixels", suffix: "MP", when: isMode("size", "megapixels") },
+      { widget: "longest_side", label: "长边", suffix: "px", when: isMode("size", "longest side") },
+      { widget: "scale", label: "Scale", suffix: "\u00d7", when: isMode("size", "scale") },
+      { widget: "ratio", label: "Ratio", kind: "select", when: isMode("size", "crop to ratio") },
+      { widget: "width", label: "Width", suffix: "px", when: loadImageUsesBox },
+      { widget: "height", label: "Height", suffix: "px", when: loadImageUsesBox },
+      { widget: "crop_from", label: "Keep", kind: "select", when: isMode("size", "crop to fill", "crop", "crop to ratio") },
       { widget: "multiple", label: "取整到", snap: true, step: 8, when: (values) => values.size !== "off" },
-      { group: "more", label: "更多" },
-      { widget: "method", label: "方法", kind: "select", group: "more" },
-      { widget: "enlarge", label: "允许放大", group: "more" },
+      { group: "more", label: "More" },
+      { widget: "method", label: "Method", kind: "select", group: "more" },
+      { widget: "enlarge", label: "Enlarge", group: "more" },
     ],
   },
   AUSBOSS_NODES_LoadImagePad: {
     minWidth: 340, first: true, hide: ["upload"],
     rows: [
-      { widget: "image", label: "来源", kind: "select", preview: { kind: "image", url: viewUrl }, linkedBy: ["source_image"],
-        button: { text: PANEL_LABELS.load, title: "把图片上传到 ComfyUI 的 input 目录", onClick: (node) => node.widgets?.find((w) => w.name === "upload")?.callback?.() } },
-      { widget: "mode", label: "填充", kind: "select" },
-      { widget: "fill_color", label: "颜色", kind: "color", when: isMode("mode", "color") },
-      { widget: "backdrop_blur", label: "底色", when: isMode("mode", "黑边模糊") },
-      { widget: "feather", label: "羽化", suffix: "px" },
-      { widget: "canvas_multiple", label: "倍数", snap: true, step: 8 },
-      { widget: "target_megapixels", label: "预算", suffix: "MP" },
-      { group: "padding", label: "精确扩边" },
-      { widget: "pad_left", label: "左", suffix: "px", group: "padding" },
-      { widget: "pad_top", label: "上", suffix: "px", group: "padding" },
-      { widget: "pad_right", label: "右", suffix: "px", group: "padding" },
-      { widget: "pad_bottom", label: "下", suffix: "px", group: "padding" },
+      { widget: "image", label: "Source", kind: "select", preview: { kind: "image", url: viewUrl }, linkedBy: ["source_image"],
+        button: { text: PANEL_LABELS.load, title: "将图片上传到 ComfyUI 的 input 目录", onClick: (node) => node.widgets?.find((w) => w.name === "upload")?.callback?.() } },
+      { widget: "mode", label: "Fill", kind: "select" },
+      { widget: "fill_color", label: "Color", kind: "color", when: isMode("mode", "color") },
+      { widget: "backdrop_blur", label: "Backdrop", when: isMode("mode", "pillarbox blur") },
+      { widget: "feather", label: "Feather", suffix: "px" },
+      { widget: "canvas_multiple", label: "Multiple", snap: true, step: 8 },
+      { widget: "target_megapixels", label: "Budget", suffix: "MP" },
+      { group: "padding", label: "精确填充" },
+      { widget: "pad_left", label: "Left", suffix: "px", group: "padding" },
+      { widget: "pad_top", label: "Top", suffix: "px", group: "padding" },
+      { widget: "pad_right", label: "Right", suffix: "px", group: "padding" },
+      { widget: "pad_bottom", label: "Bottom", suffix: "px", group: "padding" },
     ],
   },
   AUSBOSS_NODES_SaveVideo: {
     // step_preview is the Preview steps switch on the player (js/save_video).
     minWidth: 320, first: true, hide: ["step_preview"],
     rows: [
-      { widget: "filename_prefix", label: "前缀", placeholder: "video" },
-      { widget: "format", label: "格式", kind: "select" },
+      { widget: "filename_prefix", label: "Prefix", placeholder: "video" },
+      { widget: "format", label: "Format", kind: "select" },
       // CRF and Metadata show only for the formats that read them; fps keeps
       // its lifted socket either way.
-      { pair: ["fps", "crf"], label: "帧率 · CRF", sep: "·", top: true, when: formatReads("crf") },
-      { widget: "fps", label: "帧率", top: true, when: (values) => !formatReads("crf")(values) },
-      { widget: "pingpong", label: "往返", onText: "正放、倒放", offText: "off" },
-      { widget: "save_metadata", label: PANEL_LABELS.embed, onText: PANEL_LABELS.on, offText: PANEL_LABELS.off, when: formatReads("save_metadata"), title: "开启后会把工作流嵌进视频文件里，把这个文件拖回画布就能还原出产出它的图。" },
+      { pair: ["fps", "crf"], label: "FPS · CRF", sep: "·", top: true, when: formatReads("crf") },
+      { widget: "fps", label: "FPS", top: true, when: (values) => !formatReads("crf")(values) },
+      { widget: "pingpong", label: "Ping-pong", onText: "正放、倒放", offText: "off" },
+      { widget: "save_metadata", label: PANEL_LABELS.embed, onText: PANEL_LABELS.on, offText: PANEL_LABELS.off, when: formatReads("save_metadata"), title: "开启时将工作流嵌入视频文件，把文件拖回画布即可还原生成它的图。" },
     ],
   },
   // The strengths at the top and the bottom of the curve box. The curve
@@ -598,8 +635,27 @@ const CARDS = {
   AUSBOSS_NODES_StrengthCurve: {
     minWidth: 320, hide: ["points"], socketless: ["points"],
     rows: [
-      { widget: "high", label: "上", step: 0.05, decimals: 2, title: "曲线框顶部对应的强度。1 为满强度。" },
-      { widget: "low", label: "下", step: 0.05, decimals: 2, title: "曲线框底部对应的强度。0 为关闭。" },
+      { widget: "high", label: "Top", step: 0.05, decimals: 2, title: "曲线框顶端的强度。1 为满强度。" },
+      { widget: "low", label: "Bottom", step: 0.05, decimals: 2, title: "曲线框底端的强度。0 为关闭。" },
+    ],
+  },
+  // Video ControlNet: what to follow and how hard, then Advanced. The graph
+  // under Advanced (js/shared/video_control_graph.mjs) owns the hidden
+  // `curve` widget: the strength over the video's time.
+  AUSBOSS_NODES_VideoControlNet: {
+    minWidth: 380, first: true, hide: ["curve"], socketless: ["curve"],
+    rows: [
+      { widget: "guide_by", label: "引导方式", kind: "segment" },
+      { widget: "strength", label: "Strength", kind: "segment" },
+      { widget: "custom_strength", label: "Value", step: 0.05, decimals: 2, when: (values) => values.strength === "custom" },
+      { widget: "pose_of", label: "姿态用于", kind: "select", when: (values) => values.guide_by === "pose", title: "引导谁的动作。人物替换时，选择被替换的人物：仅重绘其所在部分，其余部分取自你的视频片段。" },
+      { group: "advanced", label: "Advanced" },
+      { panel: videoControlGraph, height: GRAPH_HEIGHT, when: (values, node) => Boolean(node?.properties?.ausboss_show_advanced) && values.guide_by !== "off" },
+      { widget: "guide_steps", label: "引导前", suffix: "%", group: "advanced", title: "仅在前几步（决定动作阶段）引导。40% 保留时序，让新人物外观自由发挥。" },
+      { widget: "face_points", label: "脸部关键点", group: "advanced", when: (values) => values.guide_by === "pose" },
+      { widget: "hands", label: "Hands", group: "advanced", when: (values) => values.guide_by === "pose" },
+      { widget: "pose_every", label: "每隔", suffix: "fr", group: "advanced", when: (values) => values.guide_by === "pose", title: "每隔 N 帧检测一次姿态，并在帧间平滑过渡。设为 2 约节省一半时间。" },
+      { widget: "pose_model", label: "姿态模型", kind: "select", group: "advanced", when: (values) => values.guide_by === "pose" },
     ],
   },
   // Film Grain, Cut Out and Keep Detail show their result: the card sits
@@ -616,42 +672,83 @@ const CARDS = {
     rows: [
       // With a picture on grain_from, Auto copies its grain: "on" reads
       // "match", and Color counts from the match too.
-      { widget: "auto", label: "自动", onText: (node) => (grainFromLinked(node) ? "match" : "on"), offText: "off" },
-      { section: "1 × = 自动挑的值", when: (v, node) => Boolean(v.auto) && !grainFromLinked(node) },
+      { widget: "auto", label: "Auto", onText: (node) => (grainFromLinked(node) ? "match" : "on"), offText: "off" },
+      { section: "1 × = 自动选择", when: (v, node) => Boolean(v.auto) && !grainFromLinked(node) },
       { section: "1 × = 匹配值", when: (v, node) => Boolean(v.auto) && grainFromLinked(node) },
-      { widget: "amount", label: "强度", when: (v) => !v.auto },
-      { widget: "size", label: "尺寸", suffix: "px", when: (v) => !v.auto },
-      { widget: "auto_amount", label: "强度", suffix: "\u00d7", when: (v) => Boolean(v.auto), note: (node) => autoNote(node, "amount") },
-      { widget: "auto_size", label: "尺寸", suffix: "\u00d7", when: (v) => Boolean(v.auto), note: (node) => autoNote(node, "size") },
-      { widget: "roughness", label: "粗糙度" },
-      { widget: "color", label: "颜色", when: (v, node) => !(v.auto && grainFromLinked(node)) },
-      { widget: "auto_color", label: "颜色", suffix: "\u00d7", when: (v, node) => Boolean(v.auto) && grainFromLinked(node), note: (node) => autoNote(node, "color") },
+      { widget: "amount", label: "Amount", when: (v) => !v.auto },
+      { widget: "size", label: "Size", suffix: "px", when: (v) => !v.auto },
+      { widget: "auto_amount", label: "Amount", suffix: "\u00d7", when: (v) => Boolean(v.auto), note: (node) => autoNote(node, "amount") },
+      { widget: "auto_size", label: "Size", suffix: "\u00d7", when: (v) => Boolean(v.auto), note: (node) => autoNote(node, "size") },
+      { widget: "roughness", label: "Roughness" },
+      { widget: "color", label: "Color", when: (v, node) => !(v.auto && grainFromLinked(node)) },
+      { widget: "auto_color", label: "Color", suffix: "\u00d7", when: (v, node) => Boolean(v.auto) && grainFromLinked(node), note: (node) => autoNote(node, "color") },
       { widget: "moving", label: "视频颗粒", onText: "moving", offText: "still" },
-      { group: "advanced", label: "更多" },
-      { widget: "seed", label: "种子", group: "advanced" },
+      { group: "advanced", label: "More" },
+      { widget: "seed", label: "Seed", group: "advanced" },
     ],
   },
   AUSBOSS_NODES_CutOut: {
     minWidth: 300, first: true,
     rows: [
-      { widget: "keep", label: "保留", kind: "segment", labels: { white: "白色部分", black: "黑色部分" } },
-      { widget: "grow", label: "扩张", suffix: "px" },
-      { widget: "feather", label: "羽化", suffix: "px" },
+      { widget: "keep", label: "Keep", kind: "segment", labels: { white: "白部", black: "黑部" } },
+      { widget: "grow", label: "Grow", suffix: "px" },
+      { widget: "feather", label: "Feather", suffix: "px" },
       { widget: "clean_edges", label: "清理边缘" },
-      { group: "advanced", label: "更多" },
-      { widget: "clear_haze", label: "清除薄雾", group: "advanced" },
-      { widget: "solid_above", label: "高于此值为实", group: "advanced" },
+      { group: "advanced", label: "More" },
+      { widget: "clear_haze", label: "去除雾感", group: "advanced" },
+      { widget: "solid_above", label: "上部实色", group: "advanced" },
       { widget: "smooth_frames", label: "视频平滑", suffix: "fr", group: "advanced" },
+    ],
+  },
+  // The settings of Upscale. Its Compare section (js/upscale) sits under the
+  // card and owns the hidden `compare` and `compare_with` widgets, so
+  // neither takes a link.
+  AUSBOSS_NODES_Upscale: {
+    minWidth: 320, first: true, hide: ["compare", "compare_with"], socketless: ["compare", "compare_with"],
+    rows: [
+      { widget: "upscaler", label: "Upscaler", kind: "select" },
+      { widget: "scale", label: "Scale", suffix: "×", step: 0.5, trimZeros: true },
+      { widget: "vae", label: "VAE", kind: "select", options: upscaleVaes, when: upscaleUses("vae") },
+      { widget: "creativity", label: "Creativity", when: upscaleUses("creativity") },
+      { widget: "seed", label: "Seed", when: upscaleUses("seed") },
+      { widget: "color_fix", label: "色彩修复", when: upscaleUses("color_fix") },
+      { widget: "video", label: "Video", when: (values) => runUses(values, "video") },
+    ],
+  },
+  AUSBOSS_NODES_FollowVideoLatent: {
+    minWidth: 400, first: true,
+    rows: [
+      // Five choices on one pill on purpose: custom sits beside the levels
+      // it replaces and brings the strength row in under them.
+      { widget: "follow", label: "Follow", kind: "segment" },
+      { widget: "strength", label: "Strength", step: 0.001, decimals: 3, when: (v) => v.follow === "custom" },
+    ],
+  },
+  // Follow Crop: the square that stays on a mask through a video, and the
+  // paste that puts the redraw back.
+  AUSBOSS_NODES_FollowCrop: {
+    minWidth: 300, first: true,
+    rows: [
+      { widget: "size", label: "裁剪尺寸", suffix: "px" },
+      { widget: "room", label: "Room", suffix: "×", decimals: 1 },
+      { widget: "outline", label: "Outline", suffix: "%", decimals: 0 },
+    ],
+  },
+  AUSBOSS_NODES_FollowPaste: {
+    minWidth: 300, first: true,
+    rows: [
+      { widget: "tone_match", label: "色调匹配" },
+      { widget: "motion_smear", label: "运动拖影" },
     ],
   },
   AUSBOSS_NODES_KeepDetail: {
     minWidth: 300, first: true,
     rows: [
-      { widget: "detail_size", label: "细节大小", suffix: "px" },
-      { widget: "strength", label: "强度" },
-      { widget: "color_detail", label: "细节", onText: "颜色 + 明暗", offText: "仅明暗" },
-      { group: "advanced", label: "更多" },
-      { widget: "edge_safe", label: "保护边缘", group: "advanced" },
+      { widget: "detail_size", label: "细节尺寸", suffix: "px" },
+      { widget: "strength", label: "Strength" },
+      { widget: "color_detail", label: "Detail", onText: "颜色 + 亮度", offText: "仅亮度" },
+      { group: "advanced", label: "More" },
+      { widget: "edge_safe", label: "边缘保护", group: "advanced" },
     ],
   },
 };
@@ -673,6 +770,13 @@ app.registerExtension({
         const spec = inputData?.[1] ?? {};
         const values = Array.isArray(spec.options) ? spec.options : Array.isArray(inputData?.[0]) ? inputData[0] : [];
         const widget = node.addWidget("combo", inputName, spec.default ?? values[0], () => {}, { values });
+        widget.options.socketless = true;
+        return { widget };
+      },
+      // A BOOLEAN, as the stock toggle is made.
+      [SOCKETLESS_TOGGLE](node, inputName, inputData) {
+        const spec = inputData?.[1] ?? {};
+        const widget = node.addWidget("toggle", inputName, Boolean(spec.default), () => {}, {});
         widget.options.socketless = true;
         return { widget };
       },

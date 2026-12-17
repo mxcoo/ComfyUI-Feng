@@ -9,29 +9,31 @@
 //              Empty means the built-in wording.
 import { api } from "../../../../scripts/api.js";
 import { app } from "../../../../scripts/app.js";
-import { SHOW_ALL } from "./h3_sockets.mjs";
+import { SHOW_ALL, rowsCanHide } from "./h3_sockets.mjs";
 import { LONGEST_ASK, editedAsks, readAsks, wordingWarning, writeAsks } from "./h3_writer_gear_math.mjs";
 import { showToast } from "./index.mjs";
 import { gearIconSvg, openSettingsMenu, closeSettingsMenu } from "./settings_menu.mjs";
 import { FONT_UI, THEME } from "./theme.mjs";
 
 const CSS_ID = "ausboss-h3-gear-css";
-const TITLE = "H3 提示词撰写设置";
+const TITLE = "H3 Prompt Writer 设置";
 // The gear's width and the gap beside it, kept free at the end of the tabs.
 const CORNER_RESERVE = 30;
 
 export const ASKS = [
-  { key: "describe", label: "描述新人物", hint: "换人时，按他的图片写出新人物的样子。" },
-  { key: "next", label: "补写接下来的瞬间", hint: "写下一行之后，接着写出会发生什么。{seconds}、{first}、{count} 会被填进去。" },
-  { key: "heard", label: "听这个地方", hint: "写出这个地方持续的声音。{lines} 会被填进去。" },
-  { key: "tidy", label: "整理我的台词", hint: "「更多」下面「整理我的台词」用的指示。" },
+  { key: "who", label: "找到谁出镜", hint: "换脸时若未写明谁出镜，会从首帧自动识别片段中的人物。" },
+  { key: "full", label: "描述新人，含衣着", hint: "换脸时若未填写，会从参考图中提取新人的发型、面部和衣着，换装也会同步。" },
+  { key: "describe", label: "描述新人", hint: "换脸时从参考图描述新人外貌。" },
+  { key: "next", label: "补全后续", hint: "After one typed line, writes what happens next. {seconds}, {first} and {count} are filled in." },
+  { key: "heard", label: "听音辨景", hint: "Writes the steady sound of the place. {lines} is filled in." },
+  { key: "tidy", label: "整理台词", hint: "「整理台词」的说明，在「更多」下。" },
 ];
 
 let builtIn = null;
 async function builtInAsks() {
   if (builtIn) return builtIn;
   const response = await api.fetchApi("/ausboss/h3_writer/asks");
-  if (!response.ok) throw new Error("没有内置措辞");
+  if (!response.ok) throw new Error("无内置文案");
   builtIn = await response.json();
   return builtIn;
 }
@@ -69,7 +71,7 @@ function openEditor(node, card, ask, built) {
   const title = document.createElement("h3");
   title.textContent = ask.label;
   const hint = document.createElement("p");
-  hint.textContent = `${ask.hint} 只有在 clip 接了文本模型时才用，存在这个节点里。`;
+  hint.textContent = `${ask.hint} 仅当 clip 接入文本模型时生效。保存在此节点中。`;
   const area = document.createElement("textarea");
   const own = readAsks(card.values().model_asks)[ask.key];
   area.maxLength = LONGEST_ASK;
@@ -86,7 +88,7 @@ function openEditor(node, card, ask, built) {
     element.addEventListener("click", run);
     return element;
   };
-  const saveButton = button("保存", "save", () => save(area.value));
+  const saveButton = button("Save", "save", () => save(area.value));
   // Escape or a click outside over typing that is not saved, and Save over a
   // wording that drops a name the writer fills in, each say so once; the
   // second press goes ahead.
@@ -99,10 +101,10 @@ function openEditor(node, card, ask, built) {
   const showState = () => {
     leaving = false;
     saving = false;
-    saveButton.textContent = "保存";
+    saveButton.textContent = "Save";
     state.classList.toggle("warn", false);
-    const words = area.value.trim() === built.trim() || !area.value.trim() ? "内置措辞" : "你的措辞";
-    state.textContent = area.value.length >= LONGEST_ASK ? `${words}，已达 ${LONGEST_ASK.toLocaleString()} 字上限` : words;
+    const words = area.value.trim() === built.trim() || !area.value.trim() ? "内置文案" : "自定义文案";
+    state.textContent = area.value.length >= LONGEST_ASK ? `${words}，已达 ${LONGEST_ASK.toLocaleString()} 字符上限` : words;
   };
   showState();
   area.addEventListener("input", showState);
@@ -111,7 +113,7 @@ function openEditor(node, card, ask, built) {
     if (leaving || area.value === opened) return close();
     showState();
     leaving = true;
-    warn("还没保存。再按一次 Esc 就不保存直接关闭。");
+    warn("尚未保存。再按 Esc 直接关闭不保存。");
   };
   const save = (words) => {
     // The built-in wording, or nothing, is stored as nothing, so a later
@@ -121,7 +123,7 @@ function openEditor(node, card, ask, built) {
     if (problem && !saving) {
       showState();
       saving = true;
-      saveButton.textContent = "照样保存";
+      saveButton.textContent = "仍要保存";
       warn(problem);
       return;
     }
@@ -155,7 +157,7 @@ function openEditor(node, card, ask, built) {
   row.append(
     button("恢复内置", "", () => { area.value = built; showState(); }),
     state, gap,
-    button("取消", "", close),
+    button("Cancel", "", close),
     saveButton,
   );
   box.append(title, hint, area, row);
@@ -182,15 +184,17 @@ export function writerGear(node, card) {
     }
     const edited = editedAsks(card.values().model_asks);
     const schema = [
-      { section: "显示（仅本浏览器）" },
+      { section: "显示（当前浏览器）" },
       {
-        key: "sockets", label: "插槽", type: "choice", options: ["在用", "全部"], default: "在用", persist: false,
-        hint: "「在用」只显示你在用的插槽，外加下一张空闲的图片。",
+        key: "sockets", label: "Sockets", type: "choice", options: ["使用中", "all"], default: "使用中", persist: false,
+        hint: rowsCanHide({ nodes2: globalThis.LiteGraph?.vueNodesMode === true, version: globalThis.__COMFYUI_FRONTEND_VERSION__ })
+          ? "「使用中」只显示已用的接口和下一张可用图。"
+          : "当前 ComfyUI 的 Nodes 2.0 显示全部接口。「使用中」在经典视图下生效。",
       },
-      { section: "对 clip 上的模型提问什么（存在这个节点里）" },
+      { section: "clip 上模型的提示词（保存在此节点）" },
       ...ASKS.map((ask) => ({
-        key: `ask_${ask.key}`, label: ask.label, type: "action", button: "编辑",
-        hint: built ? (edited.has(ask.key) ? "你的措辞。" : "内置措辞。") : "重启 ComfyUI 才能编辑。",
+        key: `ask_${ask.key}`, label: ask.label, type: "action", button: "Edit",
+        hint: built ? (edited.has(ask.key) ? "自定义文案。" : "内置文案。") : "重启 ComfyUI 后可编辑。",
         onAction: () => {
           if (!built) return;
           closeSettingsMenu();
@@ -203,9 +207,9 @@ export function writerGear(node, card) {
       schema,
       anchor: gear.getBoundingClientRect(),
       title: TITLE,
-      initial: { sockets: app.extensionManager?.setting?.get?.(SHOW_ALL) ? "全部" : "在用" },
+      initial: { sockets: app.extensionManager?.setting?.get?.(SHOW_ALL) ? "all" : "使用中" },
       onChange: (values, key) => {
-        if (key === "sockets") app.extensionManager?.setting?.set?.(SHOW_ALL, values.sockets === "全部");
+        if (key === "sockets") app.extensionManager?.setting?.set?.(SHOW_ALL, values.sockets === "all");
         else if (key === null) reset();
       },
     });
@@ -221,7 +225,7 @@ export function writerGear(node, card) {
     if (editedAsks(card.values().model_asks).size) {
       card.setWidget("model_asks", "");
       card.refresh();
-      showToast({ summary: "H3 提示词撰写", detail: "模型措辞已恢复内置。Ctrl+Z 可以找回你写的那份。" });
+      showToast({ summary: "H3 Prompt Writer", detail: "模型文案已恢复内置。Ctrl+Z 可撤销还原。" });
     }
     closeSettingsMenu();
     await open();

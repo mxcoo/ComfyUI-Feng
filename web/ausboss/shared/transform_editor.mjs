@@ -1,7 +1,7 @@
 import { api } from "../../../../scripts/api.js";
 import { app } from "../../../../scripts/app.js";
 import { linkedNodeInfo, timingUnits as clipUnits } from "./timing_links.mjs";
-import { PANEL_LABELS } from "./panel_controls.mjs";
+import { PANEL_LABELS, clearAction } from "./panel_controls.mjs";
 import { hideInputsInDef, hideWidget } from "./widget_visibility.mjs";
 import { mountTransformTrim } from "./transform_trim.mjs";
 import { mountClipWindow } from "./clip_window.mjs";
@@ -24,6 +24,7 @@ import {
   INPUT_FOLDER_MODE,
   LOCAL_PATH_MODE,
   normalizeVideoOptions,
+  clearSourceWidget,
   mediaSourceState,
   pickedOutput,
   videoSourceState,
@@ -119,8 +120,8 @@ const CORE_IMAGE_PREVIEW_WIDGET = "$$canvas-image-preview";
 const SETTINGS_SCOPE = "image_crop_rotate_pad";
 const SETTINGS_SCHEMA = [
   {
-    key: "show_mask", label: "在画面上显示遮罩", type: "toggle", default: true,
-    hint: "青绿色覆盖模型会绘制的部分：MaskEditor 里画的遮罩，或 PNG 的透明区域。",
+    key: "show_mask", label: "在图片上显示 mask", type: "toggle", default: true,
+    hint: "青色覆盖模型绘制的区域：MaskEditor 中绘制的 mask，或 PNG 的透明部分。",
   },
   COPY_EDITS_SETTING,
 ];
@@ -157,8 +158,9 @@ function installStyles() {
   const style = document.createElement("style");
   style.id = "ausboss-transform-styles";
   style.textContent = `
-    .ausboss-transform-panel{display:flex;flex-direction:column;gap:8px;padding:8px;color:#ddd;font:12px system-ui;box-sizing:border-box;width:100%;height:100%;overflow:hidden}
+    .ausboss-transform-panel{position:relative;display:flex;flex-direction:column;gap:8px;padding:8px;color:#ddd;font:12px system-ui;box-sizing:border-box;width:100%;height:100%;overflow:hidden}
     .ausboss-transform-panel>:not(.ausboss-transform-preview){width:100%;align-self:stretch;box-sizing:border-box}
+    .ausboss-transform-panel>.ausboss-clear-action{position:absolute;z-index:2;width:22px}
     .ausboss-transform-preview{width:100%;flex:1 1 180px;min-height:0;border:1px solid #50555b;border-radius:8px;background:#111;display:block;touch-action:none}
     .ausboss-transform-source{display:flex;flex-direction:column;gap:7px;flex:0 0 auto;padding:8px;border:1px solid rgba(0,184,174,.28);border-radius:8px;background:rgba(0,0,0,.24)}
     .ausboss-transform-source-image{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
@@ -387,7 +389,7 @@ async function uploadMedia(node, kind, file) {
     const text = await response.text();
     let message = text;
     try { message = JSON.parse(text).error || text; } catch {}
-    throw new Error(message || "文件载入失败。");
+    throw new Error(message || "无法加载文件。");
   }
   const result = await response.json();
   const selection = result.subfolder ? `${result.subfolder}/${result.name}` : result.name;
@@ -433,8 +435,8 @@ function buildMediaSourceCard(state) {
   const inputsMode = createElement("button", "", PANEL_LABELS.sources.input);
   const localMode = createElement("button", "", PANEL_LABELS.sources.output);
   inputsMode.type = localMode.type = "button";
-  inputsMode.title = `从 ComfyUI 的 input 文件夹里选一个文件，或载入新的 ${kind}.`;
-  localMode.title = `选择一个已经渲染好的 ${kind}（来自 ComfyUI 的 output 文件夹）。`;
+  inputsMode.title = `从 ComfyUI 的 input 文件夹选择文件，或加载新的 ${kind}.`;
+  localMode.title = `从 ComfyUI 的 output 文件夹选择已渲染的 ${kind}。`;
   modes.append(inputsMode, localMode);
 
   const field = createElement("div", "ausboss-transform-source-field");
@@ -452,7 +454,7 @@ function buildMediaSourceCard(state) {
   const picker = createMediaPicker({
     kind,
     placeholder: kind === "image" ? "选择文件…" : "选择输入视频…",
-    label: `选择输入的 ${kind}`,
+    label: `选择输入 ${kind}`,
     viewUrl: (name) => api.apiURL(`/view?${mediaViewQuery(name)}`),
     getOptions: () => currentOptions(),
     getValue: pickedInput,
@@ -467,10 +469,10 @@ function buildMediaSourceCard(state) {
   const outputOptions = () => normalizeVideoOptions(outputs, outputValue());
   const outputPicker = createMediaPicker({
     kind,
-    placeholder: `选择一个输出的 ${kind}…`,
-    label: `选择一个输出的 ${kind}`,
+    placeholder: `选择输出 ${kind}…`,
+    label: `选择输出 ${kind}`,
     folder: "output",
-    emptyNote: `Saved ${kind} 会显示在这里`,
+    emptyNote: `Saved ${kind}s 显示在这里`,
     viewUrl: (name) => api.apiURL(`/view?${mediaViewQuery(name)}`),
     getOptions: outputOptions,
     loadOptions: async () => {
@@ -495,7 +497,19 @@ function buildMediaSourceCard(state) {
   fileInput.setAttribute("aria-label", `Load ${kind}`);
   upload.append(fileInput);
   const hint = createElement("div", "ausboss-transform-source-hint");
+  // Lets go of the picked file: the widget goes back to the blank state
+  // example workflows are saved in. Shown only while one is picked.
+  const clear = clearAction(`清除：取消选择 ${kind}；节点回到空状态。`);
+  clear.addEventListener("click", () => {
+    const name = clearSourceWidget(kind, value(node, "source_mode", INPUT_FOLDER_MODE), value(node, kind, ""), value(node, "local_path", ""));
+    if (!name) return;
+    setValue(node, name, "");
+    sync();
+    notifyAusbossChange();
+  });
   field.append(picker.element, upload);
+  state.clearButton = clear;
+  clear.addEventListener("pointerdown", (event) => event.stopPropagation());
   if (kind === "image") {
     root.classList.add("ausboss-transform-source-image");
     root.append(modes, field, sourceSettingsButton(), hint);
@@ -534,6 +548,7 @@ function buildMediaSourceCard(state) {
     field.replaceChildren();
     if (fromOutput) field.append(outputPicker.element);
     else field.append(picker.element, upload);
+    clear.style.display = clearSourceWidget(kind, value(node, "source_mode", INPUT_FOLDER_MODE), value(node, kind, ""), value(node, "local_path", "")) ? "" : "none";
     hint.textContent = source.hint;
     hint.title = source.hint;
     // "Choose a video" has done its job once one is chosen; its line goes
@@ -556,14 +571,14 @@ function buildMediaSourceCard(state) {
   fileInput.addEventListener("change", async () => {
     if (!fileInput.files?.[0]) return;
     fileInput.disabled = true;
-    uploadText.textContent = "加载中…";
+    uploadText.textContent = "Loading…";
     upload.setAttribute("aria-busy", "true");
     try {
       await uploadMedia(node, kind, fileInput.files[0]);
       sync();
       notifyAusbossChange();
     } catch (error) {
-      showToast({ severity: "error", summary: "裁剪 + 旋转 + 扩边 🆎", detail: error.message, life: 8000 });
+      showToast({ severity: "error", summary: "裁剪 + 旋转 + 填充 🆎", detail: error.message, life: 8000 });
     } finally {
       fileInput.value = "";
       fileInput.disabled = false;
@@ -582,14 +597,14 @@ function buildMediaSourceCard(state) {
 function sourceSettingsButton() {
   const gear = createElement("button", "ausboss-transform-button ausboss-transform-gear");
   gear.type = "button";
-  gear.title = "图像裁剪 + 旋转 + 扩边设置";
+  gear.title = "图片裁剪 + 旋转 + 填充设置";
   gear.setAttribute("aria-label", gear.title);
   gear.innerHTML = gearIconSvg(11);
   gear.addEventListener("click", () => openSettingsMenu({
     scope: SETTINGS_SCOPE,
     schema: SETTINGS_SCHEMA,
     anchor: gear.getBoundingClientRect(),
-    title: "图像裁剪 + 旋转 + 扩边设置",
+    title: "图片裁剪 + 旋转 + 填充设置",
     onChange: (values) => {
       transformSettings = values;
       for (const live of liveStates) draw(live);
@@ -628,10 +643,10 @@ export function transformGroupSummary(state) {
   if (request) {
     parts.push(`${aspectMode(state)} ${request}`);
   } else if (!picture || isUntouched(current, source)) {
-    parts.push("原图");
+    parts.push("Source");
   } else {
     const canvas = canvasSize(current, source);
-    parts.push(`自定义 ${ratioLabel(canvas.width, canvas.height)}`);
+    parts.push(`Custom ${ratioLabel(canvas.width, canvas.height)}`);
   }
   if (lockActive(state)) parts.push("held");
   // Feather, Align and the resize as the run uses them: a linked input runs
@@ -648,7 +663,7 @@ function buildTransformGroup(state, rows) {
   const left = createElement("span", "ausboss-transform-group-title");
   const caret = createElement("span", "ausboss-transform-group-caret", "▸");
   caret.setAttribute("aria-hidden", "true");
-  left.append(caret, createElement("span", "", "裁剪、扩边与缩放"));
+  left.append(caret, createElement("span", "", "裁剪、填充与缩放"));
   const right = createElement("span", "ausboss-transform-group-summary");
   const swatch = createElement("i", "ausboss-transform-group-swatch");
   const meta = createElement("span", "ausboss-transform-group-meta");
@@ -664,16 +679,16 @@ function buildTransformGroup(state, rows) {
     body.hidden = !open;
     head.setAttribute("aria-expanded", String(open));
     head.title = open
-      ? "收起比例、适配、对齐、填充、羽化、居中和缩放设置"
-      : "展开比例、适配、对齐、填充、羽化、居中和缩放设置";
+      ? "隐藏比例、适配、对齐、填充、羽化、居中与缩放设置"
+      : "显示比例、适配、对齐、填充、羽化、居中与缩放设置";
   };
   const sync = () => {
     const fill = normalizeColor(value(node, "fill_color", "#808080"));
     swatch.style.background = fill;
-    swatch.title = `填充色 ${fill}`;
+    swatch.title = `Fill ${fill}`;
     const text = transformGroupSummary(state);
     if (meta.textContent !== text) meta.textContent = text;
-    right.title = `${text} · 填充色 ${fill}`;
+    right.title = `${text} · Fill ${fill}`;
   };
   head.addEventListener("click", () => {
     // The picture keeps its size: the node grows or shrinks by the group body.
@@ -740,8 +755,8 @@ function buildLimitsGroup(state) {
     for (const trim of state.trimViews) trim.sync();
   };
   for (const [edge, caption, tip] of [
-    ["min", "最短", "片段最短可以多短，单位秒。0 表示不限。更短的片段会拉长到这一长度；比这更短的视频则整段使用。"],
-    ["max", "最长", "片段最长可以多长，单位秒。0 表示不限。更长的片段或整段视频会被剪到这一长度。"],
+    ["min", "Shortest", "片段最短时长，单位秒。0 为关。更短的片段会增长到此时长；短于此的视频原样使用。"],
+    ["max", "Longest", "片段最长时长，单位秒。0 为关。更长的片段或整个视频会被裁剪到此时长。"],
   ]) {
     const label = createElement("label");
     const control = makeScrubInput({
@@ -763,14 +778,14 @@ function buildLimitsGroup(state) {
     group.classList.toggle("open", open);
     body.hidden = !open;
     head.setAttribute("aria-expanded", String(open));
-    head.title = open ? "收起片段长度限制" : "展开片段长度限制：片段最短和最长可以是多少";
+    head.title = open ? "隐藏片段长度限制" : "显示片段长度限制：片段可设的最短与最长时长";
   };
   const sync = () => {
     const limits = current();
     const text = limitsSummary(limits.min, limits.max);
     if (right.textContent !== text) right.textContent = text;
     const clean = lengthLimits(limits.min, limits.max);
-    right.title = clean.active ? `片段保持 ${text} long` : "不限长度：片段就按你设置的长度。";
+    right.title = clean.active ? `片段保持 ${text} long` : "无限制：片段按你设置的时长";
     fields.min.set(limits.min);
     fields.max.set(limits.max);
   };
@@ -841,10 +856,10 @@ export function installTransformNode(node, kind, mountPanel = null) {
   const row = createElement("div", "ausboss-transform-row");
   const open = createElement("button", "ausboss-transform-button ausboss-transform-open", "打开编辑器");
   const resetCrop = createElement("button", "ausboss-transform-button", "重置裁剪");
-  resetCrop.title = "重新显示整张画面；旋转、扩边和时间轴都保留。挂锁锁上时，为保持形状加出来的边条也会一起去掉。";
+  resetCrop.title = "重新显示整张图片；旋转、填充和时间线保留。若锁已开，为保持形状添加的边带也一并移除。";
   resetCrop.addEventListener("click", () => resetCropKeepingShape(state));
-  const reset = createElement("button", "ausboss-transform-button", "重置");
-  reset.title = "重置旋转、裁剪和扩边，并关掉挂锁。填充、羽化、对齐和时间轴都保留。";
+  const reset = createElement("button", "ausboss-transform-button", "Reset");
+  reset.title = "重置旋转、裁剪与填充，并关闭锁。填充、羽化、对齐与时间线保留。";
   reset.addEventListener("click", () => {
     resetGeometry(node);
     fitCrop(state); updateModalInfo(state); notifyAusbossChange();
@@ -860,6 +875,15 @@ export function installTransformNode(node, kind, mountPanel = null) {
   // Its Pad to keep shape button is a click, not a node drag.
   readout.addEventListener("pointerdown", (event) => { if (event.target.closest("button")) event.stopPropagation(); });
   panel.append(preview, readout);
+  panel.append(state.clearButton);
+  // The red × sits on the picture's top-left corner, wherever the picture
+  // lands as the panel grows or shrinks.
+  const placeClear = () => {
+    state.clearButton.style.top = `${preview.offsetTop + 8}px`;
+    state.clearButton.style.left = `${preview.offsetLeft + 8}px`;
+  };
+  if (typeof ResizeObserver === "function") new ResizeObserver(placeClear).observe(panel);
+  placeClear();
   // Both video nodes put the timeline right under the preview and size line:
   // the clip node trims with it, the frame picker scrubs.
   if (kind === "video") panel.append(buildTrim(state));
@@ -1001,7 +1025,7 @@ function installVideoDrop(state) {
       if (state.ready) await onSourceChanged(state, true);
       notifyAusbossChange();
     } catch (error) {
-      showToast({ severity: "error", summary: "裁剪 + 旋转 + 扩边 🆎", detail: error.message, life: 8000 });
+      showToast({ severity: "error", summary: "裁剪 + 旋转 + 填充 🆎", detail: error.message, life: 8000 });
     }
     return true;
   };
@@ -1104,7 +1128,7 @@ function buildAspectChipRow(state) {
   const glyph = createElement("span", "ausboss-transform-aspect-glyph");
   flip.append(glyph);
   row.append(flip);
-  const caption = createElement("span", "ausboss-transform-aspect-caption", "比例");
+  const caption = createElement("span", "ausboss-transform-aspect-caption", "Ratio");
   row.append(caption);
   const oriented = (aspect) => chipsPortrait(state) ? turnAspect(aspect) : aspect;
   flip.addEventListener("click", () => { turnCanvas(state); draw(state); });
@@ -1142,21 +1166,21 @@ function buildAspectChipRow(state) {
     flip.title = request && !square
       ? `Turn ${request} into ${turnAspect(request)}`
       : picture && !untouched && !square
-        ? "把这个形状横过来"
-        : `显示${portrait ? "landscape" : "portrait"} ratios`;
+        ? "旋转此形状"
+        : `显示 ${portrait ? "landscape" : "portrait"} ratios`;
     flip.setAttribute("aria-label", flip.title);
     flip.setAttribute("aria-pressed", String(portrait));
     glyph.style.width = portrait ? "10px" : "16px";
     glyph.style.height = portrait ? "16px" : "10px";
     if (held) {
-      caption.textContent = "保持";
-      caption.title = `挂锁会保持这个形状（${request ?? ratioLabel(canvas.width, canvas.height)}），拖动控制点时一直有效。`;
+      caption.textContent = "Held";
+      caption.title = `锁保持此形状（${request ?? ratioLabel(canvas.width, canvas.height)}），拖拽手柄时保持。`;
     } else if (request || !picture) {
-      caption.textContent = "比例";
-      caption.title = "点一个比例就把画面扩边到该比例（Fit 选了裁剪时则裁到它）。再点亮的那个回到整张画面。";
+      caption.textContent = "Ratio";
+      caption.title = "点击比例将图片填充到该比例（或裁剪，适配模式为裁剪时）。点击高亮的比例返回整张图片。";
     } else {
-      caption.textContent = untouched ? "原图" : "自定义";
-      caption.title = `${untouched ? "画面自身的形状" : "没有比例按钮是这个形状"}: ${canvas.width}×${canvas.height} (${ratioLabel(canvas.width, canvas.height)}）。点一个比例就能用。`;
+      caption.textContent = untouched ? "Source" : "Custom";
+      caption.title = `${untouched ? "图片自身形状" : "没有比例按钮是此形状"}: ${canvas.width}×${canvas.height} (${ratioLabel(canvas.width, canvas.height)}）。点击比例使用其中一个。`;
     }
     caption.classList.toggle("generic", !held && Boolean(request || !picture));
     caption.classList.toggle("custom", Boolean(picture && !request && !untouched && !held));
@@ -1166,10 +1190,10 @@ function buildAspectChipRow(state) {
       const lit = ratio === request;
       chip.textContent = ratio;
       chip.title = lit && !picture
-        ? `${ratio} 已选中：你选的画面会被${pad ? "padded" : "cropped"}到这个比例。再点一下取消。`
+        ? `${ratio} 已选中：你选择的图片会被 ${pad ? "padded" : "cropped"} 到该比例。再次点击取消。`
         : lit
-          ? `${pad ? "Padded" : "Cropped"} to ${ratio}。再点一下回到整张画面。`
-          : pad ? `扩边到 ${ratio}：保留每个像素，四周补填充。` : `裁剪到 ${ratio}：把画面裁成这个形状。`;
+          ? `${pad ? "Padded" : "Cropped"} to ${ratio}。再次点击返回整张图片。`
+          : pad ? `填充到 ${ratio}：保留每个像素，周围添加填充。` : `裁剪到 ${ratio}：将图片裁剪到该形状。`;
       chip.classList.toggle("active", lit);
       chip.setAttribute("aria-pressed", String(lit));
     }
@@ -1179,10 +1203,10 @@ function buildAspectChipRow(state) {
     hold.setAttribute("aria-pressed", String(held));
     hold.setAttribute("aria-disabled", String(idle));
     hold.title = held
-      ? `形状已锁定${request ? ` at ${request}` : ""}：拖动控制点时保持这个形状，对侧的扩边会跟着走、平均分。点一下可自由拖动。`
+      ? `形状已锁定${request ? ` at ${request}` : ""}：拖拽手柄保持此形状，另一侧的填充跟随并均分。点击自由拖拽。`
       : idle
-        ? "还没有可锁定的形状：先选一个比例，或改一下形状，再在这里锁定。"
-        : "菱形和裁剪方块可以自由拖动；橙色角点始终保持着形状。点一下就让形状在拖动时保持不变。";
+        ? "暂无可锁定：选择比例或改变形状，然后在此锁定。"
+        : "菱形和裁剪方块自由拖拽；橙色角始终保持形状。点击锁定此形状，无论你如何拖拽。";
     hold.setAttribute("aria-label", held ? "形状已锁定" : "锁定形状");
   };
   sync();
@@ -1218,10 +1242,10 @@ function buildAspectModeRow(state, faceCaption) {
   const row = createElement("div", "ausboss-transform-row ausboss-transform-aspect-modes");
   const fit = createElement("div", "ausboss-transform-fit-label");
   const { root: pill, set } = makeSlideSwitch({
-    label: "适配比例",
+    label: "适配到比例",
     options: [
-      { value: "crop", label: "裁剪", title: "把画面裁到选中的比例。" },
-      { value: "pad", label: "扩边", title: "保留整张画面，补填充到选中的比例。" },
+      { value: "crop", label: "Crop", title: "将图片裁剪到所选比例。" },
+      { value: "pad", label: "Pad", title: "保留整张图片并添加填充以达到所选比例。" },
     ],
     onChange: (mode) => {
       if (aspectMode(state) === mode) return;
@@ -1234,21 +1258,21 @@ function buildAspectModeRow(state, faceCaption) {
       draw(state); notifyAusbossChange();
     },
   });
-  const hint = createElement("span", "ausboss-transform-fit-hint", "只对下一个比例生效");
+  const hint = createElement("span", "ausboss-transform-fit-hint", "作用于下一个比例");
   if (faceCaption) {
     const heading = createElement("span", "ausboss-transform-ratio-heading", "宽高比");
     heading.append(faceCaption);
     row.append(heading);
   }
-  fit.append(createElement("span", "", "适配比例"), pill, hint);
+  fit.append(createElement("span", "", "适配到比例"), pill, hint);
   row.append(fit);
   const sync = () => {
     set(aspectMode(state));
     const idle = !liveRequest(state);
     hint.style.display = idle && !faceCaption ? "" : "none";
     pill.title = idle
-      ? "选择怎么到达下一个比例。裁剪会裁掉画面，扩边会补填充。"
-      : "亮着的比例怎么成形：裁剪会裁掉画面，扩边会在四周补填充并保留每个像素。";
+      ? "选择如何达到下一个比例。裁剪修剪图片，填充添加填充。"
+      : "高亮比例如何成型：裁剪修剪图片，填充在周围添加填充并保留每个像素。";
   };
   sync();
   return { row, sync };
@@ -1271,21 +1295,21 @@ function centrePicture(state, axis) {
 
 function centreStatus(state, axis) {
   const [, action] = CENTRE_AXES.find(([name]) => name === axis);
-  if (!hasPicture(state)) return { ready: false, title: "先选一张图片或视频再居中。" };
+  if (!hasPicture(state)) return { ready: false, title: "选择要居中的图片或视频。" };
   const current = values(state.node);
   const source = sourceSize(state);
   const changes = centredTransform(current, source, axis);
   if (changes) {
     const movesCrop = `crop_${axis}` in changes;
     const movesPadding = (axis === "x" ? "pad_left" : "pad_top") in changes;
-    const detail = movesCrop && movesPadding ? "把裁剪框挪到中间，并把扩边调匀。"
-      : movesCrop ? "把裁剪框挪到源画面的中间。" : "把画面四周的扩边调匀。";
+    const detail = movesCrop && movesPadding ? "将裁剪移到中间并平衡填充。"
+      : movesCrop ? "将裁剪移到源的中间。" : "平衡图片周围的填充。";
     return { ready: true, title: `${action}. ${detail}` };
   }
   const bands = axisBands(current, resolveCrop(current, source), axis);
   return { ready: false, title: Math.abs(bands.near - bands.far) <= 1
-    ? `${action}。这条轴已经居中了。`
-    : `${action}。裁剪已居中。对齐会限制扩边能分得多均匀。` };
+    ? `${action}。此轴已居中。`
+    : `${action}。裁剪已居中。对齐限制填充的均分程度。` };
 }
 
 function buildCentreButtons(state) {
@@ -1472,50 +1496,49 @@ function buildCanvasRow(state) {
   const row = createElement("div", "ausboss-transform-row ausboss-transform-canvas-row");
   const fillLabel = createElement("label");
   const fill = createElement("input"); fill.type = "color"; fill.className = "ausboss-transform-swatch";
-  const fillTitle = video
-    ? "扩边和旋转角的填充颜色。视频 outpaint 模型靠它识别：LTX IC-LoRA 只画纯黑（#000000），其它颜色不动。"
-    : "扩边和旋转角的填充颜色。";
-  fill.title = fillTitle;
+  fill.title = video
+    ? "填充和旋转角的填充色。视频外绘模型以它为键：LTX IC-LoRA 绘制纯黑（#000000）并保留其他颜色。"
+    : "填充和旋转角的填充色。";
   fill.addEventListener("input", () => { setValue(node, "fill_color", fill.value); draw(state); });
   fill.addEventListener("change", () => notifyAusbossChange());
-  fillLabel.append(createElement("span", "", "填充色"), fill);
+  fillLabel.append(createElement("span", "", "Fill"), fill);
   const featherLabel = createElement("label");
   const feather = makeScrubInput({ value: value(node, "feather", 0), min: 0, max: 4096, step: 1, decimals: 0, width: 62, unit: "px",
     title: video
-      ? "遮罩向保留帧内的羽化，单位像素。不管羽化多少，保留帧对填充都保持硬边，所以黑边 outpaint 仍能看到自己的黑条。"
-      : "遮罩向保留像素内的羽化；画面与填充之间保持硬边。",
+      ? "mask 到保留帧的羽化，单位像素。无论羽化多少，帧对填充保持硬边，因此黑边外绘仍能看到其边带。"
+      : "mask 到保留像素的羽化；图片对填充保持硬边。",
     onChange: (amount) => { setValue(node, "feather", amount); draw(state); updateModalInfo(state); }, onSettle: notifyAusbossChange });
-  featherLabel.append(createElement("span", "", "羽化"), feather.root);
+  featherLabel.append(createElement("span", "", "Feather"), feather.root);
   // A span, not a label: a label passes a click on its text to the first button.
   const centre = buildCentreButtons(state);
   const centreLabel = createElement("span", "ausboss-transform-centre-label");
-  centreLabel.append(createElement("span", "", "居中"), centre.root);
+  centreLabel.append(createElement("span", "", "Center"), centre.root);
   const alignRow = createElement("div", "ausboss-transform-row ausboss-transform-canvas-row ausboss-transform-align-row");
   const alignment = createElement("label");
   const multiple = makeScrubInput({ value: value(node, "canvas_multiple", 1),
     min: 1, max: 4096, step: 8, fineStep: 1, decimals: 0, width: 72, unit: "px", snap: true,
-    title: "缩放前把画布宽高对齐到这个数的倍数。会通过加扩边、或裁掉没扩边的边来对齐。填 1 关闭对齐。",
+    title: "缩放前将画布宽高设为此数的倍数。填充增长或未填充边被修剪。设为 1 关闭对齐。",
     onChange: (amount) => { setValue(node, "canvas_multiple", amount); draw(state); updateModalInfo(state); },
     onSettle: notifyAusbossChange });
-  alignment.append(createElement("span", "", "对齐"), multiple.root);
+  alignment.append(createElement("span", "", "Align"), multiple.root);
   alignRow.append(alignment, centreLabel);
   row.classList.add("ausboss-transform-fill-row");
   row.append(fillLabel, featherLabel);
   const resizeRow = createElement("div", "ausboss-transform-row ausboss-transform-canvas-row ausboss-transform-resize-row");
   const resizeLabel = createElement("label");
   const resize = resizeSwitch(state);
-  resizeLabel.title = "把输出缩放到指定的百万像素预算，每边按步长取整（LTX 和 Wan 用 32）。";
-  resizeLabel.append(createElement("span", "", "缩放"), resize.pill);
+  resizeLabel.title = "将输出缩放到百万像素预算，每边对齐到步进（LTX 和 Wan 为 32）。";
+  resizeLabel.append(createElement("span", "", "Resize"), resize.pill);
   const budgetLabel = createElement("label");
   const budget = makeScrubInput({ value: value(node, "megapixels", 1), min: 0.01, max: 16, step: 0.05, fineStep: 0.01, decimals: 2, width: 72, unit: "MP",
-    title: "输出的百万像素预算（× 1024×1024）。画面下面的尺寸读数会显示落在哪里。",
+    title: "输出预算（百万像素，以 1024x1024 为 1）。图片下方的尺寸读数显示落点。",
     onChange: (amount) => { setValue(node, "megapixels", amount); draw(state); updateModalInfo(state); }, onSettle: notifyAusbossChange });
   budgetLabel.append(budget.root);
   const stepLabel = createElement("label");
   const steps = makeScrubInput({ value: value(node, "resolution_steps", 1), min: 1, max: 256, step: 8, fineStep: 1, decimals: 0, width: 66, unit: "px", snap: true,
-    title: "把缩放后的每一边取整到这个数的倍数（LTX 和 Wan 用 32，图像模型用 8 或 64）。两边各自取整，步长太大时画面会被轻微拉伸；超过 1% 读数会提示。",
+    title: "将每条缩放边对齐到此数的倍数（LTX 和 Wan 为 32，图片模型为 8 或 64）。各边独立对齐，大步进可能轻微拉伸图片；超过 1% 时读数警告。",
     onChange: (amount) => { setValue(node, "resolution_steps", amount); draw(state); updateModalInfo(state); }, onSettle: notifyAusbossChange });
-  stepLabel.append(createElement("span", "", "步长"), steps.root);
+  stepLabel.append(createElement("span", "", "Step"), steps.root);
   const hasResize = Boolean(widget(node, "resize_to_megapixels"));
   resizeRow.append(resizeLabel, budgetLabel, stepLabel);
   const wired = [
@@ -1526,7 +1549,7 @@ function buildCanvasRow(state) {
   ];
   const sync = () => {
     fill.value = normalizeColor(value(node, "fill_color", "#808080"));
-    fill.title = `${fillTitle} 当前值 ${fill.value}。`;
+    fill.title = `${fill.title.split(" Now ")[0]} Now ${fill.value}.`;
     feather.set(value(node, "feather", 0));
     centre.sync();
     multiple.set(value(node, "canvas_multiple", 1));
@@ -1554,7 +1577,7 @@ function buildCanvasRow(state) {
 // way to set the widget's own value once the link is gone. Returns the sync.
 function wiredStandIn(node, name, control, fallback, format) {
   const text = createElement("span", "ausboss-transform-wired");
-  text.title = t("由连到这个输入的连线设置。断开连线后可在此输入数值。");
+  text.title = t("由连线设置到此输入。移除连线可在此输入数值。");
   text.style.display = "none";
   control.root.after(text);
   return () => {
@@ -1569,10 +1592,10 @@ function wiredStandIn(node, name, control, fallback, format) {
 function resizeSwitch(state) {
   const node = state.node;
   const { root: pill, set } = makeSlideSwitch({
-    label: "缩放", offLeft: true,
+    label: "Resize", offLeft: true,
     options: [
-      { value: "off", label: "关", title: "保持画布尺寸。" },
-      { value: "on", label: "开", title: "缩放到百万像素预算，并把每边按步长取整。" },
+      { value: "off", label: "Off", title: "保持画布尺寸。" },
+      { value: "on", label: "On", title: "缩放到百万像素预算并将每边对齐到步进。" },
     ],
     onChange: (key) => {
       const on = key === "on";
@@ -1675,7 +1698,7 @@ function showNote(state, note) {
   if (!note.warnings.length) return;
   line.append(createElement("span", "ausboss-transform-ellipsis", `⚠ ${note.warnings.join(" · ")}`));
   if (!note.even) return;
-  const even = createElement("button", "", "扩边保持形状");
+  const even = createElement("button", "", "填充保持形状");
   even.type = "button";
   even.title = note.tip;
   even.addEventListener("click", () => {
@@ -1715,7 +1738,7 @@ function litTokens(state, chain) {
   const request = liveRequest(state);
   if (!request || !hasPicture(state)) return chain;
   const step = aspectMode(state) === "pad" ? "pad" : "crop";
-  const tokens = chain.tokens.map((token) => (token.label === step ? { ...token, label: `${step} → ${request}` } : token));
+  const tokens = chain.tokens.map((token) => (token.label === step ? { ...token, label: `${step} to ${request}` } : token));
   return { ...chain, tokens };
 }
 
@@ -1726,7 +1749,7 @@ function ratioNote(state) {
   if (!request || !hasPicture(state)) return null;
   const pad = aspectMode(state) === "pad";
   if (!isUntouched(values(state.node), sourceSize(state))) return null;
-  return { warn: true, text: `already ${request}：换个比例，或者把它转过来`, tip: `画面已经是 ${request}，没有可${pad ? "add" : "trim"}的，渲染也画不出新内容。换个比例，或者用这一行开头的按钮把它转过来。` };
+  return { warn: true, text: `already ${request}：选择其他比例或切换它`, tip: `图片已是 ${request}，无内容可 ${pad ? "add" : "trim"}，渲染不会绘制新内容。选择其他比例，或用行首按钮切换此比例。` };
 }
 
 // What to do about the resize stretching the picture: the step that would
@@ -1742,11 +1765,11 @@ function stretchFix(state) {
   const additions = pads ? Object.entries(pads)
     .map(([key, amount]) => [key.slice(4), amount - Number(current[key] || 0)])
     .filter(([, amount]) => amount > 0)
-    .map(([side, amount]) => `${amount} px，加在${side}`) : [];
+    .map(([side, amount]) => `${amount} px 在 ${side}`) : [];
   const tip = [
-    `缩放会把宽和高分别取整到步长的倍数（${resize?.steps ?? 1} px），所以画面会比原来 ${amount} ${chain.stretch > 0 ? "wider" : "taller"}。`,
-    step ? `Step ${step} 能让它保持在 1% 以内。` : "",
-    additions.length ? `保持形状的扩边会先加 ${additions.join(" and ")}，再缩放。` : "",
+    `缩放将宽高分别对齐到步进（${resize?.steps ?? 1} px）的倍数，因此图片比原来 ${amount} ${chain.stretch > 0 ? "wider" : "taller"}。`,
+    step ? `Step ${step} 步进保持在 1% 以下。` : "",
+    additions.length ? `填充保持形状在缩放前添加 ${additions.join(" and ")}。` : "",
   ].filter(Boolean).join(" ");
   return { tip, pads };
 }
@@ -1818,11 +1841,11 @@ async function loadSource(state) {
       const selection = value(state.node, "image", "");
       if (!selection) {
         state.image = null; state.sourceWidth = state.sourceHeight = 0;
-        drawEmpty(state, "先选一个来源"); return;
+        drawEmpty(state, "选择一个源开始"); return;
       }
       const image = new Image();
       await new Promise((resolve, reject) => {
-        image.onload = resolve; image.onerror = () => reject(new Error("图像预览载入失败。"));
+        image.onload = resolve; image.onerror = () => reject(new Error("无法加载图片预览。"));
         image.src = api.apiURL(`/view?${mediaViewQuery(selection)}`);
       });
       if (serial !== state.loadSerial || state.disposed) return;
@@ -1840,14 +1863,14 @@ async function loadSource(state) {
       state.node.imageIndex = null;
     } else {
       const key = sourceKey(state.node, "video");
-      if (!key) { state.image = null; state.metadata = null; state.metadataKey = null; syncTimelineRange(state); drawEmpty(state, "先选一个来源"); return; }
+      if (!key) { state.image = null; state.metadata = null; state.metadataKey = null; syncTimelineRange(state); drawEmpty(state, "选择一个源开始"); return; }
       if (state.metadataKey !== key) {
         state.metadata = null;
         state.metadataKey = null;
         syncTimelineRange(state);
         const metaResponse = await api.fetchApi(`/ausboss/transform/video/metadata?${videoParams(state.node)}`);
         const metadata = await metaResponse.json();
-        if (!metaResponse.ok) throw new Error(metadata.error || "读取视频元数据失败。");
+        if (!metaResponse.ok) throw new Error(metadata.error || "无法读取视频元数据。");
         if (serial !== state.loadSerial) return;
         state.metadata = metadata; state.metadataKey = key;
         state.sourceWidth = metadata.width; state.sourceHeight = metadata.height;
@@ -1969,14 +1992,14 @@ async function loadVideoFrame(state, serial = ++state.loadSerial, options = {}) 
   const response = await api.fetchApi(`/ausboss/transform/video/frame?${videoParams(state.node, maxSize)}`, { signal: controller.signal });
   if (!response.ok) {
     const payload = await response.json().catch(() => ({}));
-    throw new Error(payload.error || "解码视频预览帧失败。");
+    throw new Error(payload.error || "无法解码视频预览帧。");
   }
   const blob = await response.blob();
   const objectUrl = URL.createObjectURL(blob);
   const image = new Image();
   try {
     await new Promise((resolve, reject) => {
-      image.onload = resolve; image.onerror = () => reject(new Error("显示视频帧失败。")); image.src = objectUrl;
+      image.onload = resolve; image.onerror = () => reject(new Error("无法显示视频帧。")); image.src = objectUrl;
     });
     if (serial !== state.loadSerial) return;
     if (state.frameObjectUrl) URL.revokeObjectURL(state.frameObjectUrl);
@@ -2006,10 +2029,10 @@ function openEditor(state) {
   if (state.modal) return;
   const modal = createElement("div", "ausboss-transform-modal");
   const header = createElement("div", "ausboss-transform-header");
-  header.append(createElement("strong", "", `${state.kind === "video" ? "视频" : "图像"}裁剪 + 旋转 + 扩边`), createElement("span", "ausboss-transform-badge", "AusBoss"));
+  header.append(createElement("strong", "", `${state.kind === "video" ? "Video" : "Image"} 裁剪 + 旋转 + 填充`), createElement("span", "ausboss-transform-badge", "AusBoss"));
   header.append(createElement("span", "spacer"));
-  const cancel = createElement("button", "", "取消");
-  cancel.title = "不保存关闭：把一切恢复成编辑器打开时的样子（Esc）";
+  const cancel = createElement("button", "", "Cancel");
+  cancel.title = "不保存关闭：恢复编辑器打开时的状态（Esc）";
   const close = createElement("button", "ausboss-transform-close", "保存并关闭"); header.append(cancel, close);
   const body = createElement("div", "ausboss-transform-body");
   const left = createElement("aside", "ausboss-transform-sidebar");
@@ -2020,7 +2043,7 @@ function openEditor(state) {
   state.modal = modal; state.canvas = canvas; state.openSnapshot = editorSnapshot(state.node);
   buildControls(state, left);
   const status = createElement("div", "ausboss-transform-status"); status.dataset.ausbossStatus = ""; right.append(status);
-  right.append(createElement("div", "ausboss-transform-help", "拖青色方块裁剪。在裁剪框内拖动可移动它。橙色菱形给单边加扩边。橙色角点会把画布放大或缩小并保持形状；按住 Alt（Mac 上是 Option）可同时改四条边。右上角附近的绿色圆点用来旋转；按住 Shift 按 15 度吸附。滚轮缩放。中键、或在空白处按住 Alt 拖动都能平移。"));
+  right.append(createElement("div", "ausboss-transform-help", "拖拽青色方块裁剪。在裁剪区内拖拽移动。橙色菱形在单侧添加填充。橙色角使画布变大变小并保持形状；按住 Alt（Mac 上 Option）同时改变四边。右上角附近的绿色旋钮旋转；按住 Shift 吸附到 15 度。滚轮缩放。中键或在空白处 Alt-拖拽平移。"));
   if (widget(state.node, "stitch_blend")) right.append(buildStitchSection(state));
   if (state.kind === "video") modal.append(buildTimeline(state));
   document.body.append(modal);
@@ -2121,23 +2144,23 @@ async function cancelEditor(state) {
 function buildStitchSection(state) {
   const node = state.node;
   const section = createElement("section", "ausboss-transform-section");
-  section.append(sectionHeading("局部重绘与拼接"));
-  section.append(createElement("div", "ausboss-transform-help", "在粘贴遮罩之外，拼接器会把源画面逐位放回。遮罩之内——扩边和旋转进来的区域，加上混合斜坡——由生成结果接管。"));
+  section.append(sectionHeading("内绘与拼接"));
+  section.append(createElement("div", "ausboss-transform-help", "粘贴 mask 之外，拼接器逐位还原源。mask 之内——填充和旋转入的区域加上混合渐变——由生成接管。"));
   const blend = makeScrubInput({ value: value(node, "stitch_blend", 32), min: 0, max: 512, step: 1, decimals: 0,
-    title: "生成像素过渡到源画面的斜坡宽度，按输出的像素算。和扩边羽化是两回事。",
+    title: "生成像素叠加到源的渐变范围，单位输出像素。与填充羽化分开。",
     onChange: (amount) => { setValue(node, "stitch_blend", amount); draw(state); updateModalInfo(state); }, onSettle: notifyAusbossChange });
-  addLabeledControl(section, "混合", blend.root, "px");
+  addLabeledControl(section, "Blend", blend.root, "px");
   const show = segmentedPill([["off", "off"], ["on", "on"]], (key) => { state.showBlend = key === "on"; show.set(key); draw(state); }, { className: "ausboss-transform-switch" });
   show.set(state.showBlend ? "on" : "off");
-  show.pill.title = "给拼接器实际用的粘贴遮罩染色——和后端同一套遮罩算法，按预览分辨率。";
+  show.pill.title = "着色拼接器将使用的粘贴 mask——与后端相同的 mask 运算，预览分辨率。";
   addLabeledControl(section, "显示混合", show.pill);
   // Image node only: a part painted in the MaskEditor is filled like the
   // padding, or the picture stays under it and only the mask marks it.
   let painted = null;
   if (widget(node, "painted_area")) {
     painted = segmentedPill([
-      ["fill", "fill", "被绘制的部分会作为纯填充传下去。模型看不到那里原本有什么。"],
-      ["保留画面", "keep", "你的画面留在涂层下面，只有遮罩标记它。适合需要原有内容的步骤，比如低于 1 的重绘幅度。"],
+      ["fill", "fill", "绘制的部分作为纯色填充传递。模型永远看不到原来的内容。"],
+      ["keep picture", "keep", "你的图片保留在绘制下方，只有 mask 标记它。对于需要原内容的步骤，比如 denoise 低于 1。"],
     ], (key) => {
       if (value(node, "painted_area", "fill") === key) return;
       setValue(node, "painted_area", key); painted.set(key);
@@ -2146,12 +2169,12 @@ function buildStitchSection(state) {
     painted.set(value(node, "painted_area", "fill"));
     addLabeledControl(section, "绘制区域", painted.pill);
   }
-  const advanced = createElement("details"); advanced.append(createElement("summary", "", "高级"));
+  const advanced = createElement("details"); advanced.append(createElement("summary", "", "Advanced"));
   const grow = makeScrubInput({ value: value(node, "stitch_grow", 0), min: -256, max: 256, step: 1, decimals: 0,
-    title: "在斜坡之前移动粘贴边界。正值让生成结果多替换接缝旁的一条源画面；负值保留更多源画面。",
+    title: "在渐变前移动粘贴边界。正值让生成替换接缝旁的一条源；负值保留更多源。",
     onChange: (amount) => { setValue(node, "stitch_grow", amount); draw(state); updateModalInfo(state); }, onSettle: notifyAusbossChange });
   addLabeledControl(advanced, "扩大粘贴", grow.root, "px");
-  advanced.append(createElement("div", "ausboss-transform-help", "接缝还露出来时，就用几个像素的扩大：生成结果会连源画面的边缘一起重画。"));
+  advanced.append(createElement("div", "ausboss-transform-help", "接缝仍可见时用几像素扩大：生成会同时重绘源边缘。"));
   section.append(advanced);
   state.syncStitchControls = () => { blend.set(value(node, "stitch_blend", 32)); grow.set(value(node, "stitch_grow", 0)); painted?.set(value(node, "painted_area", "fill")); };
   return section;
@@ -2271,41 +2294,41 @@ function buildControls(state, sidebar) {
     more.setAttribute("aria-label", "更多比例");
     const first = createElement("option", "", "更多比例…"); first.value = ""; more.append(first);
     for (const item of extra) { const option = createElement("option", "", item); option.value = item; more.append(option); }
-    more.title = "来自 ausboss_presets.json 的自定义比例。选一个和点比例按钮一样。";
+    more.title = "你在 ausboss_presets.json 中的自定义比例。选择一个与比例按钮相同。";
     more.addEventListener("change", () => { if (more.value) tapRatio(state, more.value); draw(state); updateModalInfo(state); });
-    addLabeledControl(cropSection, "更多", more);
+    addLabeledControl(cropSection, "More", more);
   }
-  cropSection.append(createElement("div", "ausboss-transform-help", "点一个比例就把画面扩边到该比例（Fit 选了裁剪时则裁到它）；再点亮的那个回到整张画面。挂锁让形状在拖动时保持不变。拖动画面本身可以在它的扩边范围内移动。"));
+  cropSection.append(createElement("div", "ausboss-transform-help", "点击比例将图片填充到该比例（或裁剪，适配模式为裁剪时）；点击高亮的比例返回整张图片。锁在拖拽时保持形状。拖拽图片本身在填充内移动。"));
 
-  const rotateSection = createElement("section", "ausboss-transform-section"); rotateSection.append(sectionHeading("旋转", "rotate"));
+  const rotateSection = createElement("section", "ausboss-transform-section"); rotateSection.append(sectionHeading("Rotate", "rotate"));
   const rotationNumber = makeScrubInput({ value: Number(value(node, "rotation_degrees", 0)) || 0, min: -180, max: 180, step: 1, fineStep: 0.1, decimals: 1, unit: "°", unitWidth: 22,
-    title: "旋转角度：每步 1°，按住 Shift 是 0.1°。裁剪框仍对准画面的同一部分。",
+    title: "旋转角度：每步 1°，Shift 为 0.1°。裁剪保持在图片同一部分。",
     onChange: (degrees) => setRotation(state, degrees), onSettle: () => { settleRotation(state); notifyAusbossChange(); } });
-  addScrubField(rotateSection, "角度", rotationNumber.root);
+  addScrubField(rotateSection, "Degrees", rotationNumber.root);
   const zeroRotation = createElement("button", "", "重置旋转");
   zeroRotation.addEventListener("click", () => { setRotation(state, 0); settleRotation(state); notifyAusbossChange(); });
   rotateSection.append(zeroRotation);
 
-  const padSection = createElement("section", "ausboss-transform-section"); padSection.append(sectionHeading("扩边与遮罩", "pad"));
+  const padSection = createElement("section", "ausboss-transform-section"); padSection.append(sectionHeading("填充与 mask", "pad"));
   const color = createElement("input"); color.type = "color"; color.className = "ausboss-transform-swatch";
   color.value = normalizeColor(value(node, "fill_color", "#808080"));
   color.addEventListener("input", () => { setValue(node, "fill_color", color.value); draw(state); });
   color.addEventListener("change", () => notifyAusbossChange());
-  addLabeledControl(padSection, "填充色", color);
+  addLabeledControl(padSection, "Fill", color);
   const featherNumber = makeScrubInput({ value: value(node, "feather", 24), min: 0, max: 4096, step: 1, decimals: 0, unit: "px", unitWidth: 22,
-    title: "遮罩羽化，单位像素。", onChange: (amount) => { setValue(node, "feather", amount); draw(state); }, onSettle: notifyAusbossChange });
-  addScrubField(padSection, "羽化", featherNumber.root);
+    title: "mask 羽化，单位像素。", onChange: (amount) => { setValue(node, "feather", amount); draw(state); }, onSettle: notifyAusbossChange });
+  addScrubField(padSection, "Feather", featherNumber.root);
   const multiple = makeScrubInput({ value: value(node, "canvas_multiple", 1), min: 1, max: 4096, step: 8, fineStep: 1, decimals: 0, unit: "px", unitWidth: 22, snap: true,
-    title: "缩放前把画布宽高对齐到这个数的倍数。会通过加扩边、或裁掉没扩边的边来对齐。填 1 关闭对齐。",
+    title: "缩放前将画布宽高设为此数的倍数。填充增长或未填充边被修剪。设为 1 关闭对齐。",
     onChange: (amount) => { setValue(node, "canvas_multiple", amount); draw(state); updateModalInfo(state); }, onSettle: notifyAusbossChange });
-  addScrubField(padSection, "对齐", multiple.root);
+  addScrubField(padSection, "Align", multiple.root);
   // A div, not a label: a label would pass a click on its text to the first button.
   const centre = buildCentreButtons(state);
   const centreRow = createElement("div", "ausboss-transform-centre-row");
-  centreRow.append(createElement("span", "", "居中"), centre.root);
+  centreRow.append(createElement("span", "", "Center"), centre.root);
   padSection.append(centreRow);
   state.editorSyncs.push(centre.sync);
-  const resetPad = createElement("button", "", "重置扩边"); resetPad.title = "去掉所有扩边。";
+  const resetPad = createElement("button", "", "重置填充"); resetPad.title = "移除所有填充。";
   resetPad.addEventListener("click", () => { for (const name of ["pad_left", "pad_top", "pad_right", "pad_bottom"]) setValue(node, name, 0); settleRequest(state); draw(state); updateModalInfo(state); notifyAusbossChange(); }); padSection.append(resetPad);
 
   // Resize to a pixel budget (image and clip nodes): mirrors the core Scale
@@ -2320,15 +2343,15 @@ function buildControls(state, sidebar) {
     resizeSection = createElement("section", "ausboss-transform-section");
     resizeSection.append(sectionHeading("缩放输出"));
     resize = resizeSwitch(state);
-    addLabeledControl(resizeSection, "缩放", resize.pill);
+    addLabeledControl(resizeSection, "Resize", resize.pill);
     budget = makeScrubInput({
       value: value(node, "megapixels", 1),
       min: 0.01, max: 16, step: 0.05, fineStep: 0.01, decimals: 2, unit: "MP", unitWidth: 22,
-      title: "输出的百万像素预算（× 1024×1024）。",
+      title: "输出预算（百万像素，以 1024x1024 为 1）。",
       onChange: (amount) => { setValue(node, "megapixels", amount); draw(state); updateModalInfo(state); },
       onSettle: notifyAusbossChange,
     });
-    addScrubField(resizeSection, "百万像素", budget.root);
+    addScrubField(resizeSection, "Megapixels", budget.root);
     method = createElement("select");
     for (const name of RESIZE_METHODS) {
       const option = createElement("option", "", name); option.value = name; method.append(option);
@@ -2336,28 +2359,28 @@ function buildControls(state, sidebar) {
     method.value = String(value(node, "resize_method", "lanczos"));
     if (!RESIZE_METHODS.includes(method.value)) method.value = "lanczos";
     method.addEventListener("change", () => { setValue(node, "resize_method", method.value); notifyAusbossChange(); });
-    addLabeledControl(resizeSection, "方法", method);
+    addLabeledControl(resizeSection, "Method", method);
     steps = makeScrubInput({
       value: value(node, "resolution_steps", 1),
       min: 1, max: 256, step: 8, fineStep: 1, decimals: 0, unit: "px", unitWidth: 22, snap: true,
-      title: "把缩放后的每一边取整到这个数的倍数（LTX 和 Wan 用 32）。",
+      title: "将每条缩放边对齐到此数的倍数（LTX 和 Wan 为 32）。",
       onChange: (step) => { setValue(node, "resolution_steps", step); draw(state); updateModalInfo(state); },
       onSettle: notifyAusbossChange,
     });
-    addScrubField(resizeSection, "步长", steps.root);
+    addScrubField(resizeSection, "Step", steps.root);
   }
 
   const actions = createElement("section", "ausboss-transform-section"); actions.append(sectionHeading("视图与重置"));
   const resetViewButton = createElement("button", "", "重置视图"); resetViewButton.addEventListener("click", () => { resetView(state); draw(state); });
   const resetAll = createElement("button", "ausboss-transform-danger", "重置变换");
-  resetAll.title = "重置旋转、裁剪、扩边、填充、羽化和对齐。保留来源、当前帧、裁剪窗口、固定长度、缩放和拼接设置。";
+  resetAll.title = "重置旋转、裁剪、填充、填充色、羽化与对齐。保留源、当前帧、修剪窗口、固定长度、缩放与拼接设置。";
   resetAll.addEventListener("click", () => { resetTransform(node); resetView(state); draw(state); updateModalInfo(state); });
   actions.append(resetViewButton, resetAll);
 
   // Live preview of the actual output composite (no overlays), so the final
   // result is always visible while adjusting handles.
   const previewSection = createElement("section", "ausboss-transform-section");
-  previewSection.append(sectionHeading("预览"));
+  previewSection.append(sectionHeading("Preview"));
   const finalPreview = createElement("canvas", "ausboss-final-preview");
   previewSection.append(finalPreview);
   state.finalPreviewCanvas = finalPreview;
@@ -2421,18 +2444,18 @@ function buildTimeline(state) {
   const timeline = createElement("div", "ausboss-transform-timeline");
   const transport = createElement("div", "ausboss-transform-transport");
   const label = createElement("span", "ausboss-transform-badge", "0 / 0");
-  label.title = "播放头帧 / 末帧";
+  label.title = "播放头帧 / 最后帧";
   const steps = createElement("div", "ausboss-transform-steps");
   const commands = [["|<", "first"], ["-100", -100], ["-50", -50], ["-25", -25], ["-1", -1], ["+1", 1], ["+25", 25], ["+50", 50], ["+100", 100], [">|", "last"]];
   for (const [text, command] of commands) {
     const button = createElement("button", "", text);
-    button.title = typeof command === "number" ? `Step ${command > 0 ? "+" : ""}${command} 帧（方向键 1 帧，Shift 10 帧）` : command === "first" ? "第一帧（Home）" : "最后一帧（End）";
+    button.title = typeof command === "number" ? `Step ${command > 0 ? "+" : ""}${command} 帧（方向键步进 1，Shift 为 10）` : command === "first" ? "第一帧（Home）" : "最后帧（End）";
     button.addEventListener("click", () => timelineCommand(state, command)); steps.append(button);
   }
   transport.append(label, steps);
   if (state.isClip) {
     const marks = createElement("div", "ausboss-transform-steps");
-    for (const [text, command, tip] of [["设 IN", "setIn", "在播放头处设 IN（I）"], ["设 OUT", "setOut", "在播放头处设 OUT（O）"]]) {
+    for (const [text, command, tip] of [["设入点", "setIn", "在播放头设入点（I）"], ["设出点", "setOut", "在播放头设出点（O）"]]) {
       const button = createElement("button", "", text); button.title = tip;
       button.addEventListener("click", () => timelineCommand(state, command)); marks.append(button);
     }
@@ -2793,7 +2816,7 @@ function draw(state) {
     const { context, width, height } = prepareCanvas(canvas, compact ? state.panelOversample : 1);
     if (!state.image || !state.sourceWidth || !state.sourceHeight) {
       if (compact) state.panelRender = null; else state.render = null;
-      drawEmptyCanvas(context, width, height, "先选一个来源"); continue;
+      drawEmptyCanvas(context, width, height, "选择一个源开始"); continue;
     }
     const frozen = state.drag?.canvas === canvas ? state.drag.map : null;
     const render = renderGeometry(state, width, height, compact ? PANEL_VIEW : state.view, frozen);
@@ -2983,7 +3006,7 @@ function drawOutputSize(context, state, render) {
   }
   const warningText = warnings.length ? `⚠ ${warnings.join(" · ")}` : "";
   const note = ratioNote(state);
-  const noteText = note ? `Already ${liveRequest(state)}：没有可${aspectMode(state) === "pad" ? "add" : "trim"}的。换个比例，或者把它转过来。` : "";
+  const noteText = note ? `Already ${liveRequest(state)}：无内容可 ${aspectMode(state) === "pad" ? "add" : "trim"}。选择其他比例或切换它。` : "";
   const widths = lines.map((line) => line.reduce((sum, piece) => sum + piece.width, 0));
   if (warningText) widths.push(measure(muted, warningText));
   if (noteText) widths.push(measure(muted, noteText));
@@ -3057,7 +3080,7 @@ function maskLayer(state) {
   try {
     // A browser that blanks pixel reads would make the whole picture look
     // see-through: draw it as it is instead.
-    if (!canReadPixels()) throw new Error("浏览器挡住了像素读取");
+    if (!canReadPixels()) throw new Error("像素读取已被阻止");
     const k = Math.min(1, MASK_LAYER_SIDE / Math.max(state.sourceWidth, state.sourceHeight));
     const width = Math.max(1, Math.round(state.sourceWidth * k));
     const height = Math.max(1, Math.round(state.sourceHeight * k));
@@ -3355,26 +3378,26 @@ function attachStageHandlers(state, canvas, signal) {
           drawSource: (context) => context.drawImage(source, -sourceWidth / 2, -sourceHeight / 2, sourceWidth, sourceHeight),
         });
       };
-      const report = (error) => showToast({ severity: "error", summary: "复制图像", detail: error?.message ?? String(error) });
+      const report = (error) => showToast({ severity: "error", summary: "复制图片", detail: error?.message ?? String(error) });
       new globalThis.LiteGraph.ContextMenu([
         { content: "复制图片", callback: () => {
           try {
             Promise.resolve(copyPicture(picture)).then(
-              () => showToast({ summary: "复制图片", severity: "success", detail: "图片已在剪贴板里。" }), report,
+              () => showToast({ summary: "复制图片", severity: "success", detail: "图片已在剪贴板。" }), report,
             );
           } catch (error) { report(error); }
         } },
-        { content: "打开图像", callback: async () => {
+        { content: "打开图片", callback: async () => {
           try {
             // A real image retains the browser's native Copy image on plain
             // HTTP too. A data URL stays usable for as long as the tab is open.
             const tab = window.open("about:blank", "_blank");
-            if (!tab) throw new Error("允许弹窗才能打开这张图。");
+            if (!tab) throw new Error("允许弹出窗口以打开图片。");
             tab.opener = null;
             const image = tab.document.createElement("img");
             image.src = (await picture()).toDataURL("image/png");
             image.style.maxWidth = "100%";
-            tab.document.title = "裁剪图片 —— 右键复制";
+            tab.document.title = "裁剪图片 — 右键复制";
             tab.document.body.append(image);
           } catch (error) { report(error); }
         } },
@@ -3607,13 +3630,13 @@ function sizeLines(state) {
     : `Canvas ${chain.canvas.width} x ${chain.canvas.height}`);
   if (chain.resized) {
     const megapixels = (chain.resized.width * chain.resized.height / 1048576).toFixed(2);
-    lines.push(`Resize ${Number(resize.megapixels).toFixed(2)} MP，步数 ${resize.steps} → ${chain.resized.width} x ${chain.resized.height} (${megapixels} MP)`);
+    lines.push(`Resize ${Number(resize.megapixels).toFixed(2)} MP，步进 ${resize.steps} → ${chain.resized.width} x ${chain.resized.height} (${megapixels} MP)`);
   }
   // The settled note, not the live one: these lines would flash with a drag too.
   const note = shownNote(state);
   for (const warning of note.warnings) lines.push(`⚠ ${warning}`);
   if (note.advice) {
-    lines.push("开着缩小时，步长已经会取整尺寸：对齐填 1 不加填充也不裁。");
+    lines.push("缩放开启时，步进已对齐尺寸：对齐 1 不添加填充也不修剪。");
   }
   return lines;
 }

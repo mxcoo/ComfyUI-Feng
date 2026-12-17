@@ -31,6 +31,7 @@ import {
 import { BRAND, chainCallback, keepDomWidgetWidthAuto, notifyAusbossChange, showToast } from "./index.mjs";
 import { linkById, placeholderText, sourceFileWidget, upstreamNode, viewQueryForFile } from "./input_preview.mjs";
 import { WIDGET_FRAME, fillNodeHeight } from "./panel_layout.mjs";
+import { decodePng } from "./png_pixels.mjs";
 import { makeScrubInput } from "./scrub_input.mjs";
 import { makeSlideSwitch } from "./slide_switch.mjs";
 import {
@@ -57,6 +58,8 @@ import {
   fineMade,
   fineMask,
   goesBehind,
+  fillSpot,
+  gapAt,
   growMask,
   hardMask,
   joinMasks,
@@ -132,9 +135,9 @@ const FILE_PROPERTY = "ausboss_touch_file";
 // or the result with everything else hidden, as the cut-out or as the mask.
 const VIEWS = ["tint", "cut", "mask"];
 const EYE_TITLES = {
-  tint: "显示结果：只留你选的部分，其余隐藏。Shift 点击可看黑白遮罩。",
-  cut: "正在显示抠出的结果。点击回到整张图上的选择。Shift 点击可看黑白遮罩。",
-  mask: "正在以黑白遮罩显示结果。点击回到整张图上的选择。Shift 点击可看抠出的结果。",
+  tint: "显示结果：只显示你选中的部分，其余隐藏。Shift-点击查看黑白 mask。",
+  cut: "显示结果（已抠出）。点击回到全图选择状态。Shift-点击查看黑白 mask。",
+  mask: "以黑白 mask 显示结果。点击回到全图选择状态。Shift-点击查看抠出结果。",
 };
 // The eye beside Undo and Clear, drawn here: an almond and its pupil.
 const EYE_ICON = '<svg width="16" height="16" viewBox="-8 -8 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">'
@@ -341,14 +344,18 @@ function remember(entry, stamp, mask) {
   while (entry.states.size > STATES_KEPT) entry.states.delete(entry.states.keys().next().value);
 }
 
-function viewUrl(file, tag = "") {
+function viewQuery(file, tag = "") {
   const query = new URLSearchParams({
     filename: String(file.filename),
     subfolder: String(file.subfolder ?? ""),
     type: String(file.type ?? "temp"),
   });
   if (tag) query.set("v", tag);
-  return api.apiURL(`/view?${query}`);
+  return `/view?${query}`;
+}
+
+function viewUrl(file, tag = "") {
+  return api.apiURL(viewQuery(file, tag));
 }
 
 function loadImage(url) {
@@ -356,7 +363,7 @@ function loadImage(url) {
     const image = new Image();
     image.decoding = "async";
     image.addEventListener("load", () => resolve(image), { once: true });
-    image.addEventListener("error", () => reject(new Error("图片没能加载")), { once: true });
+    image.addEventListener("error", () => reject(new Error("图片加载失败")), { once: true });
     image.src = url;
   });
 }
@@ -372,6 +379,23 @@ function readPixels(image, width, height) {
   context.clearRect(0, 0, width, height);
   context.drawImage(image, 0, 0, width, height);
   return context.getImageData(0, 0, width, height).data;
+}
+
+// The exact pixels of a file the server made, read from its bytes
+// (png_pixels.mjs) so a browser that blanks canvas reads still gets them.
+// A file that will not decode, or is not at the preview's size, is read
+// through a canvas as before.
+async function loadPixels(file, tag, width, height) {
+  try {
+    const response = await api.fetchApi(viewQuery(file, tag));
+    if (response.ok) {
+      const png = await decodePng(await response.arrayBuffer());
+      if (png.width === width && png.height === height) return png.rgba;
+    }
+  } catch {
+    // Read it the old way below.
+  }
+  return readPixels(await loadImage(viewUrl(file, tag)), width, height);
 }
 
 function onOff(rgba) {
@@ -393,6 +417,10 @@ function readSelection(rgba) {
   for (let index = 0, at = 0; index < mask.length; index += 1, at += 4) mask[index] = rgba[at] / 255;
   return mask;
 }
+
+// The tap a piece stands for: its pixel, and for a grid piece its size too,
+// so a plain tap on the same pixel is never taken for it.
+const seedKey = (x, y, level) => (level === undefined ? `${x},${y}` : `${x},${y},${level}`);
 
 const isFile = (file) => file && typeof file === "object" && typeof file.filename === "string" && file.filename !== "";
 
@@ -418,6 +446,8 @@ async function loadPieces(entry, pieces) {
       return {
         x: Math.round(Number(piece.x)),
         y: Math.round(Number(piece.y)),
+        // A grid piece: which of SAM 3's three sizes at its point it is.
+        level: !name && Number.isInteger(piece.level) ? piece.level : undefined,
         share,
         kind: name ? "name" : "point",
         name,
@@ -428,8 +458,8 @@ async function loadPieces(entry, pieces) {
       };
     });
   const files = (Array.isArray(pieces.planes) ? pieces.planes : []).filter(isFile);
-  const images = await Promise.all(files.map((file) => loadImage(viewUrl(file, entry.key))));
-  const planes = packPlanes(images.map((image) => readPixels(image, entry.pw, entry.ph)), entry.pw, entry.ph);
+  const reads = await Promise.all(files.map((file) => loadPixels(file, entry.key, entry.pw, entry.ph)));
+  const planes = packPlanes(reads, entry.pw, entry.ph);
   const sizes = pieceSizes(planes, list.length);
   const overlaps = pieceOverlaps(planes, list.length);
   entry.pieces = {
@@ -443,7 +473,7 @@ async function loadPieces(entry, pieces) {
   entry.nameSeeds = new Map();
   list.forEach((piece, index) => {
     if (piece.kind === "name") entry.nameSeeds.set(`${piece.name}|${piece.x},${piece.y}`, index);
-    else entry.seeds.set(`${piece.x},${piece.y}`, index);
+    else entry.seeds.set(seedKey(piece.x, piece.y, piece.level), index);
   });
   entry.piecesTag = tag;
   entry.scoped = pieces.more !== true;
@@ -456,7 +486,7 @@ async function loadPieces(entry, pieces) {
 // thing, and a tap elsewhere, are SAM 3's to answer.
 function localMask(pic, item) {
   if (item.t === "tap") {
-    const piece = pic.seeds.get(`${item.x},${item.y}`);
+    const piece = pic.seeds.get(seedKey(item.x, item.y, item.l));
     return piece === undefined ? null : pieceMask(pic.pieces.planes, piece);
   }
   if (item.t === "name") {
@@ -467,6 +497,15 @@ function localMask(pic, item) {
   // A brush mark, with the edge the brush had: on/off for a hard brush.
   const points = item.pts.map((pair) => [pair[0] * pic.scale, pair[1] * pic.scale]);
   return brushStroke(pic.pw, pic.ph, points, item.r * pic.scale, item.s ?? 0);
+}
+
+// What a fill touch fills on what is picked before it. It is kept, so its
+// chip knows it later.
+function fillArea(pic, raw, item) {
+  const at = pixelOf(pic, [item.x, item.y]);
+  const area = gapAt(raw, pic.pw, pic.ph, at, item.r * pic.scale) ?? new Uint8Array(pic.pw * pic.ph);
+  keepArea(pic, areaKey(item), area);
+  return area;
 }
 
 // The area one touch stands for by itself, as far as the face knows it:
@@ -533,7 +572,7 @@ function resolve(face) {
   let raw = base;
   let exact = true;
   for (let index = from; index < items.length; index += 1) {
-    const own = localMask(pic, items[index]);
+    const own = items[index].t === "fill" ? fillArea(pic, raw, items[index]) : localMask(pic, items[index]);
     if (!own) { exact = false; continue; }
     raw = joinMasks(raw, own, items[index].op);
     if (exact) remember(pic, face.stamps[index], raw);
@@ -693,7 +732,7 @@ function requestRun(face, ask) {
   if (face.host.switchedOff?.()) {
     face.lookMissed = true;
     dropPending(face);
-    setNote(face, "这个节点已关闭。打开后才能选取。", { life: 5000 });
+    setNote(face, "此节点已关闭。开启后才能进行选择。", { life: 5000 });
     return false;
   }
   if (face.flying.length) {
@@ -708,7 +747,7 @@ function requestRun(face, ask) {
     }
   }
   if (!upstreamNode(face.node, "model") || !upstreamNode(face.node, "clip")) {
-    setNote(face, "先接上 SAM 3：把它的 Load Checkpoint 里的 MODEL 和 CLIP 连过来。", { life: 6000 });
+    setNote(face, "先连接 SAM 3：从其 Load Checkpoint 接入 MODEL 和 CLIP。", { life: 6000 });
     return false;
   }
   const run = { ask, stamp: face.stamp, epoch: face.sourceEpoch, queued: false };
@@ -763,7 +802,7 @@ function settle(face) {
   face.wanted = null;
   if (face.pending.length) {
     dropPending(face);
-    setNote(face, "没能查看这张图片。请再点一次。", { life: 5000 });
+    setNote(face, "无法查看图片。请再次点击。", { life: 5000 });
   }
   syncState(face);
   draw(face);
@@ -1087,7 +1126,7 @@ function syncTag(face) {
   const name = piece?.label || "";
   tag.classList.toggle("on", Boolean(name));
   if (!name) return;
-  tag.textContent = face.hoverAway ? `移出： ${name}` : name;
+  tag.textContent = face.hoverAway ? `移除： ${name}` : name;
   tag.classList.toggle("away", Boolean(face.hoverAway));
   // Kept inside the picture: it swaps sides near the right and bottom edges.
   tag.classList.toggle("left", at[0] > pic.width * 0.6);
@@ -1153,7 +1192,7 @@ function drawInk(face) {
     face.path.style.display = "none";
   }
   // A tap that is still with SAM 3 shows as a dot where it landed.
-  const waiting = face.exact ? [] : face.items.filter((item) => item.t === "tap" && !pic.seeds.has(`${item.x},${item.y}`)).slice(-4);
+  const waiting = face.exact ? [] : face.items.filter((item) => item.t === "tap" && !pic.seeds.has(seedKey(item.x, item.y, item.l))).slice(-4);
   for (const click of face.pending) waiting.push({ x: Math.round(click.x), y: Math.round(click.y) });
   if (!waiting.length && !face.dots.childElementCount) return;
   face.dots.replaceChildren(...waiting.map((item) => {
@@ -1182,7 +1221,7 @@ function syncLine(face) {
     return;
   }
   if (face.held) {
-    readout.textContent = face.heldPicks === 1 ? "已保存 1 个选取" : `${face.heldPicks} 个选取已保存`;
+    readout.textContent = face.heldPicks === 1 ? "已保存 1 个选择" : `${face.heldPicks} 个选择已保存`;
     readout.classList.add("quiet");
     readout.classList.remove("warn");
     return;
@@ -1191,7 +1230,7 @@ function syncLine(face) {
     readout.textContent = "你的点击已记录";
     readout.classList.add("quiet");
     readout.classList.remove("warn");
-    readout.title = "图片一被查看，你的点击就会生效。";
+    readout.title = "节点查看到图片后，你的点击会立即生效。";
     return;
   }
   // Counted as the chips show them: an area is one pick however many brush
@@ -1208,9 +1247,9 @@ function syncLine(face) {
   }
   if (choice && face.exact && !face.faint) {
     // A pick that takes away says so, with the sign of its button.
-    readout.textContent = `${choice.op ? "" : "\u2212 "}${choice.candidates[choice.current].label} · ${choice.current + 1} / ${choice.candidates.length}`;
+    readout.textContent = `${choice.op ? "" : "\u2212 "}${choice.candidates[choice.current].label} · ${choice.current + 1} of ${choice.candidates.length}`;
     readout.classList.remove("quiet", "warn");
-    readout.title = "箭头会把这个选取换成它可能指的下一样东西。";
+    readout.title = "方向键可在同一位置的不同含义间切换你的选择。";
     return;
   }
   let only = null;
@@ -1223,10 +1262,10 @@ function syncLine(face) {
   }
   // A pick that Soften has thinned out says so, where the eye already is.
   if (face.faint && face.exact) {
-    readout.textContent = `遮罩偏淡：Soften ${settings(face).soften} 比选取范围更宽`;
+    readout.textContent = `mask 偏淡：柔化 ${settings(face).soften} 大于选择范围`;
     readout.classList.remove("quiet");
     readout.classList.add("warn");
-    readout.title = "遮罩没有任何部分超过一半强度，改动会很小。把 Soften 调低，或选大一点的东西。";
+    readout.title = "mask 中没有任何部分强度超过一半，改动会很小。降低柔化值，或选择更大的区域。";
     return;
   }
   readout.classList.remove("warn");
@@ -1255,7 +1294,7 @@ function syncReadout(face) {
 // none: Erase rubs out whatever is there. And a touch that would take
 // nothing away is not kept at all.
 
-const NOTHING_THERE = "那里没有选取可以移出。";
+const NOTHING_THERE = "此处没有可移除的选择。";
 
 // Give touches that add their chip: each a chip of its own, except that the
 // first ones take the place of the picks they replace (`inPlaceOf`), so
@@ -1313,7 +1352,7 @@ function addName(face, text) {
   if (!typed.word || !face.pic || face.held) return false;
   flushPending(face);
   if (!typed.add && !face.items.some((item) => item.op === 1)) {
-    setNote(face, "还没有任何选取。先选一样东西，再从它里面移出一个名称。", { life: 3200 });
+    setNote(face, "尚未进行任何选择。先选择一个对象，再从中移除名称。", { life: 3200 });
     return false;
   }
   addItem(face, { t: "all", op: typed.add ? 1 : 0, w: typed.word });
@@ -1340,7 +1379,7 @@ function selectChip(face, chip) {
     const open = choiceLive(face) && face.choice.start === chip.first;
     if (open) face.choice = null;
     else openChoice(face, chip.first);
-    if (!open && !face.choice) setNote(face, "这个位置没有别的东西可换。", { life: 2600 });
+    if (!open && !face.choice) setNote(face, "此位置没有其他可替换的对象。", { life: 2600 });
     face.chipsShown = null;
     syncReadout(face);
     return;
@@ -1408,20 +1447,20 @@ function syncChips(face) {
     if (group.paint) painted += 1;
     const name = group.paint ? (painted > 1 ? `paint ${painted}` : "paint") : chipLabel(item, count);
     chip.append(el("span", "", name));
-    const onIt = !group.paint && group.marks ? `, with ${group.marks === 1 ? "1 处笔迹" : `${group.marks} 处笔迹`} 就画在它上面` : "";
+    const onIt = !group.paint && group.marks ? `, with ${group.marks === 1 ? "1 笔手绘" : `${group.marks} 笔手绘`} 在其上` : "";
     chip.title = group.away
-      ? (open ? "上面的箭头会换掉要移出的东西。再点一次收起。" : `已从选取中移出。点叉可以放回${swaps ? "；点一下可在同一位置换成别的东西" : ""}.`)
+      ? (open ? "上方方向键可切换要移除的对象。再次点击关闭。" : `从所选内容中移除。叉号可恢复${swaps ? "；点击可在同位置替换为其他对象" : ""}.`)
       : open
-      ? `已选中：现在画的内容会并入这块区域${swaps ? "，上面的箭头可在同一位置把它换成别的东西" : ""}。再点一次可取消。`
+      ? `已选中：接下来绘制的内容将加入此区域${swaps ? "，且上方方向键可在同位置替换为其他对象" : ""}。再次点击取消选中。`
       : group.paint
-        ? `你自己画的涂画${group.marks > 1 ? `: ${group.marks} marks` : ""}。点击选中：之后画的内容会并入它。`
-        : `${item.t === "all" ? `「${item.w}」里的每一样，全都在图里` : "你选的一样东西"}${onIt}。点击选中：之后画的内容会并入它。`;
+        ? `你自己的手绘${group.marks > 1 ? `: ${group.marks} marks` : ""}。点击选中：之后绘制的内容将加入其中。`
+        : `${item.t === "all" ? `Every "${item.w}」在图片中的全部` : "你选择的某个对象"}${onIt}。点击选中：之后绘制的内容将加入其中。`;
     if (item.t === "name") {
       const same = item.q ? 0 : list.filter((piece) => piece.kind === "name" && piece.name === item.w).length;
       if (same > 1) {
-        const more = el("button", "more", `全部 ${same}`);
+        const more = el("button", "more", `all ${same}`);
         more.type = "button";
-        more.title = `取图里所有 "${item.w}"，不只是这一处。`;
+        more.title = `取走图片中所有「${item.w}」，而不仅是当前这个。`;
         more.addEventListener("click", (event) => { event.stopPropagation(); takeAll(face, index); });
         chip.append(more);
       }
@@ -1431,7 +1470,7 @@ function syncChips(face) {
     chip.addEventListener("pointerleave", () => { face.hoverChip = 0; paintLit(face); });
     const cross = el("button", "", "\u2715");
     cross.type = "button";
-    cross.title = group.away ? "放回来。" : group.paint ? "移除这片涂画。" : group.marks ? "移除这个选取，连同你画在它上面的内容。" : "移除这个选取。";
+    cross.title = group.away ? "恢复此项。" : group.paint ? "移除此手绘。" : group.marks ? "移除此选择，包括你在其上绘制的内容。" : "移除此选择。";
     cross.addEventListener("click", (event) => { event.stopPropagation(); removeChip(face, group); });
     chip.append(cross);
     return chip;
@@ -1439,12 +1478,12 @@ function syncChips(face) {
   // An area that was started and not painted yet.
   if (face.fresh) {
     const chip = el("span", "ausboss-touch-chip open fresh");
-    chip.append(el("span", "", "新区域"));
-    chip.title = "新区域：接下来画的内容会和其他区域分开。点击取消。";
+    chip.append(el("span", "", "新区块"));
+    chip.title = "新区块：接下来绘制的内容将与其他区块分开保存。点击取消。";
     chip.addEventListener("click", () => letGo(face));
     const cross = el("button", "", "\u2715");
     cross.type = "button";
-    cross.title = "不新建区域。";
+    cross.title = "不要新建区块。";
     cross.addEventListener("click", (event) => { event.stopPropagation(); letGo(face); });
     chip.append(cross);
     chips.push(chip);
@@ -1474,12 +1513,12 @@ function syncTools(face) {
     face.nameBox.classList.toggle("away", takes);
     face.nameSign.textContent = takes ? "\u2212" : "+";
     face.nameSign.title = takes
-      ? "输入的名称会从遮罩里移出。点击改为按名称添加。"
-      : "输入的名称会加入遮罩。点击改为按名称移出。";
-    face.nameField.placeholder = takes ? "按名称移出" : "按名称添加";
+      ? "你输入的名称将从 mask 中移除。点击改为按名称添加。"
+      : "你输入的名称将加入 mask。点击改为按名称移除。";
+    face.nameField.placeholder = takes ? "按名称移除" : "按名称添加";
     face.nameField.title = takes
-      ? "输入要从遮罩里去掉的东西，比如 \"face\" 或 \"hair\"，然后按 Enter。所有同名的东西都会被移出。"
-      : "输入要选的东西，比如 \"screen\" 或 \"earring\"，然后按 Enter。所有同名的东西都会被选中。以减号开头，比如 \"-face\"，则改为移出。";
+      ? "输入要从 mask 中移除的内容，如「face」或「hair」，然后按 Enter。所有该名称的对象都会被移除。"
+      : "输入要选择的内容，如「screen」或「earring」，然后按 Enter。所有该名称的对象都会被选中。以减号开头（如「-face」）则改为移除。";
   }
   if (face.newButton) face.newButton.disabled = !live || face.held > 0 || Boolean(face.fresh);
   // The switch shows what a press does right now: with Ctrl held, Paint
@@ -1493,8 +1532,8 @@ function syncTools(face) {
   for (const [whole, word] of [[face.subjectButton, "subject"], [face.backgroundButton, "background"]]) {
     whole.disabled = !live || face.held > 0;
     whole.title = face.away
-      ? `把图中的 ${word === "subject" ? "主体" : "背景（主体以外的所有东西）"} 从选取里移出。`
-      : `选取图中的 ${word === "subject" ? "主体" : "背景：主体以外的所有东西"}.`;
+      ? `将图片的 ${word === "subject" ? "主体" : "背景（除主体外的全部）"} 从所选内容中移除。`
+      : `选择图片的 ${word === "subject" ? "主体" : "背景：除主体外的全部"}.`;
   }
   face.eye.classList.toggle("on", face.view !== "tint");
   face.eye.title = EYE_TITLES[face.view];
@@ -1597,9 +1636,9 @@ function followOwnLoader(face, now = false) {
   if (now) later();
 }
 
-const OTHER_PICTURE = "这是另一张图。上一张图上做的选取不会被使用。";
+const OTHER_PICTURE = "这是另一张图片。在上一张图片上做的选择不会保留。";
 // With New picture on keep picks, the node moves them onto it instead.
-const PICKS_CARRY = "这是另一张图。等节点查看它或工作流运行后，你的选取会沿用过来。";
+const PICKS_CARRY = "这是另一张图片。当节点查看它或工作流运行时，你的选择会带过来。";
 const otherPictureNote = (face) => (widgetByName(face.node, "new_picture")?.value === "start over" ? OTHER_PICTURE : PICKS_CARRY);
 
 function dropPicture(face) {
@@ -1705,9 +1744,9 @@ function syncState(face) {
   for (const view of VIEWS) face.root.classList.toggle(`view-${view}`, face.view === view);
   const ready = linked && model;
   face.start.style.display = (!pic || locked) && ready ? "" : "none";
-  face.start.textContent = !locked ? "显示图片" : face.heldPicks === 1 ? "显示选取" : `显示 ${face.heldPicks} picks`;
+  face.start.textContent = !locked ? "显示图片" : face.heldPicks === 1 ? "显示选择" : `显示 ${face.heldPicks} picks`;
   face.hint.style.display = !pic && !ready ? "" : "none";
-  face.hint.textContent = !linked ? placeholderText(false, "一张图片") : "接上 SAM 3 才能从图里选取：MODEL 和 CLIP 来自它的 Load Checkpoint";
+  face.hint.textContent = !linked ? placeholderText(false, "一张图片") : "连接 SAM 3 以从图片中选择：从其 Load Checkpoint 接入 MODEL 和 CLIP";
   syncTools(face);
   syncLooking(face);
 }
@@ -1803,7 +1842,7 @@ function show(face, entry, note, answered, { restored = false, own = false, inte
       items = [];
       mine = false;
       face.itemNotes = null;
-      setNote(face, "图片传到这里时尺寸变了。请重新选取。", { life: 6000 });
+      setNote(face, "图片在传入过程中尺寸发生了变化。请重新选择。", { life: 6000 });
     }
   }
   // A tap that found nothing did nothing. Take it out again, so Undo never
@@ -1832,7 +1871,7 @@ function show(face, entry, note, answered, { restored = false, own = false, inte
       face.choice = candidates.length > 1
         ? { ...choice, candidates, current: candidates.indexOf(before), count: before.items.length, last: undefined, stepped: undone ? false : choice.stepped }
         : null;
-      setNote(face, "那个位置没找到东西。选取保持原样。", { life: 2800 });
+      setNote(face, "该位置未找到任何对象。选择保持原样。", { life: 2800 });
     }
     // A touch that takes away and took nothing (nothing of it was picked)
     // goes the same way: the node says so for the ones the face cannot see.
@@ -1850,8 +1889,8 @@ function show(face, entry, note, answered, { restored = false, own = false, inte
       if (last && JSON.stringify(last) === JSON.stringify(kept)) face.past.pop();
       const whole = lost.t === "subject" || lost.t === "background";
       // Without its model the subject cannot be asked for: the node says what is missing.
-      const why = found ? NOTHING_THERE : whole ? (typeof note.fine?.trouble === "string" && note.fine.trouble) || `No ${lost.t} 在这张图里找不到。` : "";
-      setNote(face, why || (lost.t === "all" ? `没有叫 "${lost.w}" 的东西在这张图里。` : "那里没找到东西。"), { life: found ? 2600 : whole ? 12000 : lost.t === "all" ? 4000 : 2200 });
+      const why = found ? NOTHING_THERE : whole ? (typeof note.fine?.trouble === "string" && note.fine.trouble) || `No ${lost.t} 未在该图片中找到。` : "";
+      setNote(face, why || (lost.t === "all" ? `未找到名为「${lost.w}」的对象。` : "该位置未找到任何对象。"), { life: found ? 2600 : whole ? 12000 : lost.t === "all" ? 4000 : 2200 });
     }
   }
   if (rewrite) {
@@ -1930,9 +1969,16 @@ async function takeNote(face, note, { restored = false, interim = false } = {}) 
   if (own && sent.ask === "scope") entry.looks = (entry.looks ?? 0) + 1;
   const words = note.pieces?.words;
   if (Array.isArray(words) && words.length === 2) {
+    const was = entry.words?.[0] ?? 0;
     entry.words = [Number(words[0]) || 0, Number(words[1]) || 0];
+    // Rounds are counted while nothing moves on, so a look that goes in
+    // many short rounds is never given up half way.
+    if (entry.words[0] > was) entry.scopeAsks = 0;
     entry.wordsDone = entry.words[1] > 0 && entry.words[0] >= entry.words[1];
   }
+  // A grid look: once its grid is asked, everything that lights up is lit,
+  // and the words only name things.
+  if (note.pieces?.grid === true) entry.gridDone = true;
   const jobs = [];
   if (!entry.image || entry.file !== note.picture.filename) {
     jobs.push(loadImage(viewUrl(note.picture, note.key)).then((image) => {
@@ -1951,8 +1997,8 @@ async function takeNote(face, note, { restored = false, interim = false } = {}) 
   let answered = null;
   if (stamp) {
     if (isFile(note.selection)) {
-      jobs.push(loadImage(viewUrl(note.selection, `${note.key}-${stamp}`)).then((image) => {
-        answered = readSelection(readPixels(image, entry.pw, entry.ph));
+      jobs.push(loadPixels(note.selection, `${note.key}-${stamp}`, entry.pw, entry.ph).then((rgba) => {
+        answered = readSelection(rgba);
       }));
     } else {
       answered = new Uint8Array(entry.pw * entry.ph);
@@ -1963,16 +2009,16 @@ async function takeNote(face, note, { restored = false, interim = false } = {}) 
   let areas = null;
   if (stamp && Array.isArray(note.areas?.items) && Array.isArray(note.areas?.planes)) {
     const files = note.areas.planes.filter(isFile);
-    jobs.push(Promise.all(files.map((file) => loadImage(viewUrl(file, `${note.key}-${stamp}-areas`)))).then((images) => {
-      areas = { planes: packPlanes(images.map((image) => readPixels(image, entry.pw, entry.ph)), entry.pw, entry.ph), items: note.areas.items };
+    jobs.push(Promise.all(files.map((file) => loadPixels(file, `${note.key}-${stamp}-areas`, entry.pw, entry.ph))).then((reads) => {
+      areas = { planes: packPlanes(reads, entry.pw, entry.ph), items: note.areas.items };
     }, () => {}));
   }
   // The fine edge, when the node made one: the cut-out's colours with the
   // mask as their see-through channel. A lost file only costs the fine look.
   let fine = null;
   if (stamp && isFile(note.fine?.file) && typeof note.fine.made === "string") {
-    jobs.push(loadImage(viewUrl(note.fine.file, `${note.key}-${stamp}-fine`)).then((image) => {
-      const colours = readPixels(image, entry.pw, entry.ph).slice();
+    jobs.push(loadPixels(note.fine.file, `${note.key}-${stamp}-fine`, entry.pw, entry.ph).then((rgba) => {
+      const colours = rgba.slice();
       fine = { stamp, made: note.fine.made, colours, mask: fineMask(colours) };
     }, () => {}));
   }
@@ -1986,7 +2032,7 @@ async function takeNote(face, note, { restored = false, interim = false } = {}) 
       face.sourceUrl = "";
       syncState(face);
     } else {
-      setNote(face, "图片没能加载。请重新运行这个节点。");
+      setNote(face, "图片加载失败。请重新运行此节点。");
       if (!interim) settle(face);
     }
     return;
@@ -2061,15 +2107,17 @@ function pixelOf(pic, point) {
 function settled(pic, candidate, op) {
   const one = (piece) => {
     const entry = pic.pieces.list[piece];
-    if (entry.kind !== "name") return { t: "tap", op, x: entry.x, y: entry.y };
+    if (entry.kind !== "name") return entry.level === undefined ? { t: "tap", op, x: entry.x, y: entry.y } : { t: "tap", op, x: entry.x, y: entry.y, l: entry.level };
     // A word that was not shown stays unsaid: the pick carries it, marked quiet.
     return entry.label ? { t: "name", op, w: entry.name, x: entry.x, y: entry.y } : { t: "name", op, w: entry.name, x: entry.x, y: entry.y, q: 1 };
   };
   const called = (piece) => pic.pieces.list[piece]?.label || "thing";
   if (candidate.kind === "piece") return { label: called(candidate.piece), items: [one(candidate.piece)] };
-  if (candidate.kind === "pair") return { label: candidate.pieces.map(called).join(" + "), items: candidate.pieces.map(one) };
-  if (candidate.kind === "spot") return { label: "这个位置", items: [{ t: "tap", op, x: candidate.x, y: candidate.y }] };
-  return { label: candidate.item.t === "find" ? "笔触找到的东西" : "你画的涂画", items: [{ ...candidate.item, op }] };
+  if (candidate.kind === "pair") {
+    return { label: candidate.pieces.map(called).join(" + "), items: candidate.pieces.map(one) };
+  }
+  if (candidate.kind === "spot") return { label: "此位置", items: [{ t: "tap", op, x: candidate.x, y: candidate.y }] };
+  return { label: candidate.item.t === "find" ? "笔触所及的对象" : "你手绘的内容", items: [{ ...candidate.item, op }] };
 }
 
 // Make a pick from a list of candidates, taking number `current`.
@@ -2078,7 +2126,7 @@ function pick(face, list, current, op) {
   const candidates = list.map((candidate) => settled(pic, candidate, op));
   const items = placed(face, candidates[current].items);
   if (!items.every((item, index) => touchFits([...face.items, ...items.slice(0, index)], item))) {
-    showToast({ detail: "这个节点的笔触已满。按「清除」，或撤销几次。", severity: "warn", summary: "点选取遮罩" });
+    showToast({ detail: "此节点已无法容纳更多选择。按清除，或撤销几步。", severity: "warn", summary: "Mask by Touch" });
     return false;
   }
   const start = face.items.length;
@@ -2103,9 +2151,15 @@ function choiceLive(face) {
 // Swap a pick for the next (or the one before) of its candidates: the newest
 // pick, or the one whose chip was opened. The touches after it stay.
 function swap(face, step) {
-  const choice = face.choice;
   if (!choiceLive(face)) return;
-  const next = (choice.current + step + choice.candidates.length) % choice.candidates.length;
+  const count = face.choice.candidates.length;
+  swapTo(face, (face.choice.current + step + count) % count);
+}
+
+// Swap the pick for candidate `next` of its choice.
+function swapTo(face, next) {
+  const choice = face.choice;
+  if (!choiceLive(face) || next === choice.current) return;
   // The pick keeps its chip, so what was painted onto it stays with it.
   const items = placed(face, choice.candidates[next].items, face.items.slice(choice.start, choice.start + choice.count));
   const kept = face.items.slice(0, choice.start);
@@ -2204,13 +2258,13 @@ function change(face, items) {
   commit(face);
 }
 
-const FULL = "这个节点的笔触已满。按「清除」，或撤销几次。";
+const FULL = "此节点已无法容纳更多选择。按清除，或撤销几步。";
 
 function addItem(face, item) {
   // A touch that adds gets a chip of its own, unless it came with one.
   const own = item.op === 1 && !item.g ? placed(face, [item])[0] : item;
   if (!touchFits(face.items, own)) {
-    showToast({ detail: FULL, severity: "warn", summary: "点选取遮罩" });
+    showToast({ detail: FULL, severity: "warn", summary: "Mask by Touch" });
     return;
   }
   const rim = face.rim;
@@ -2226,7 +2280,7 @@ function addItem(face, item) {
 // paints joins a chip: the selected one; else the area it touches; else the
 // newest area that was painted, so loose paint shares one chip.
 
-function chipFor(face, area) {
+function chipFor(face, area, fill = false) {
   const pic = face.pic;
   const chips = chipGroups(face.items).filter((chip) => !chip.away);
   if (face.active) {
@@ -2248,27 +2302,28 @@ function chipFor(face, area) {
       if (best) return { chip: best };
     }
   }
+  // A hole always lies in a pick: the newest, while what each chip covers
+  // is not known yet.
+  if (fill && chips.length) return { chip: chips[chips.length - 1] };
   const loose = chips.filter((chip) => chip.paint).pop();
   return loose ? { chip: loose } : { g: nextGroup(face.items) };
 }
 
-function addMark(face, mark) {
-  const pic = face.pic;
-  const area = localMask(pic, mark);
+function addMark(face, mark, area = localMask(face.pic, mark)) {
   if (mark.op === 0) {
     if (face.exact && !meets(area, face.raw)) {
-      setNote(face, "那里没有选取可以擦掉。", { life: 1800 });
+      setNote(face, "此处没有可擦除的选择。", { life: 1800 });
       return;
     }
     addItem(face, mark);
     return;
   }
-  const target = chipFor(face, area);
+  const target = chipFor(face, area, mark.t === "fill");
   // A chip whose touches were saved without a number gets one now.
   const numbered = target.chip ? numberChip(face.items, target.chip, face.fresh) : { items: face.items, g: target.g };
   const own = { ...mark, g: numbered.g };
   if (!touchFits(numbered.items, own)) {
-    showToast({ detail: FULL, severity: "warn", summary: "点选取遮罩" });
+    showToast({ detail: FULL, severity: "warn", summary: "Mask by Touch" });
     return;
   }
   const selected = Boolean(face.active) && (face.active === face.fresh || (target.chip && face.active === chipId(target.chip)));
@@ -2309,6 +2364,8 @@ function undo(face) {
 // SAM 3 finds right there) is offered last when no piece came from a point.
 function pickAt(face, x, y, op) {
   const pic = face.pic;
+  if (op === 1 && fillAt(face, x, y)) return;
+  const lit = pieceUnder(face, [x, y], op === 1);
   const spot = { kind: "spot", x: Math.round(x), y: Math.round(y) };
   const pieces = pic.pieces ? candidatesAt(pic.pieces.planes, pixelOf(pic, [x, y]), pic.pieces.ranks) : [];
   const candidates = pieces.map((piece) => ({ kind: "piece", piece }));
@@ -2316,7 +2373,6 @@ function pickAt(face, x, y, op) {
   // Nothing at the spot would change anything (all of it is picked already,
   // or there is nothing picked to take away): the spot itself is asked,
   // when it is on offer.
-  const lit = pieceUnder(face, [x, y], op === 1);
   if (op === 0) {
     if (lit >= 0) {
       // The thing is a pick of its own: it is un-picked, chip and all.
@@ -2341,7 +2397,29 @@ function pickAt(face, x, y, op) {
   }
   const current = lit >= 0 ? pieces.indexOf(lit) : candidates.indexOf(spot);
   if (current >= 0) pick(face, candidates, current, op);
-  else if (op === 0) setNote(face, "这里没有整体可以移出。用擦除把它刷掉。", { life: 2800 });
+  else if (op === 0) setNote(face, "此处没有可整体移除的对象。擦除会用笔刷涂抹掉。", { life: 2800 });
+  else if (face.raw?.[pixelOf(pic, [x, y])] >= 0.5) setNote(face, "此项已被选中。Ctrl-点击可将其移除。", { life: 2400 });
+}
+
+// A click on a spot a pick closes all the way round (a hole in it), or on a
+// notch in its outline no wider than the brush, fills that spot into the
+// pick around it. A click a few screen pixels off a small hole still hits it.
+const FILL_NEAR = 6;
+
+function fillAt(face, x, y) {
+  const pic = face.pic;
+  if (!face.exact || !face.raw) return false;
+  const shown = face.frame.getBoundingClientRect().width;
+  const near = shown > 0 ? (FILL_NEAR * pic.pw) / shown : 0;
+  const r = brushRadius(face);
+  const found = fillSpot(face.raw, pic.pw, pic.ph, pixelOf(pic, [x, y]), r * pic.scale, near);
+  if (!found) return false;
+  const spotX = found.at % pic.pw;
+  const spotY = (found.at - spotX) / pic.pw;
+  const item = { t: "fill", op: 1, x: Math.min(pic.width - 1, Math.floor((spotX + 0.5) / pic.scale)), y: Math.min(pic.height - 1, Math.floor((spotY + 0.5) / pic.scale)), r };
+  addMark(face, item, found.area);
+  setNote(face, "已填充。撤销可还原。", { life: 1800 });
+  return true;
 }
 
 // ---- a click that waits for the first look --------------------------------
@@ -2379,7 +2457,7 @@ function namedAt(pic, x, y) {
 
 // Whether the looks so far are all a click on this picture gets.
 function lookedEnough(pic) {
-  if (pic.scoped || pic.wordsDone || pic.scopeAsks >= SCOPE_ROUNDS) return true;
+  if (pic.scoped || pic.wordsDone || pic.gridDone || pic.scopeAsks >= SCOPE_ROUNDS) return true;
   return !pic.words && (pic.looks ?? 0) >= PENDING_LOOKS;
 }
 
@@ -2407,15 +2485,15 @@ function syncLooking(face) {
   pill.classList.toggle("paused", paused);
   pill.style.setProperty("--done", `${total ? Math.round((done / total) * 100) : 0}%`);
   face.lookIcon.textContent = paused ? "\u25b6" : "\u275a\u275a";
-  face.lookVerb.textContent = paused ? "继续看" : "暂停";
-  face.lookWord.textContent = paused ? "已暂停" : "正在看";
+  face.lookVerb.textContent = paused ? "继续查看" : "Pause";
+  face.lookWord.textContent = paused ? "paused" : "looking";
   face.lookCount.textContent = total ? `${done}/${total}` : "\u2026";
-  const far = total ? ` ${done} / ${total}` : "";
+  const far = total ? ` ${done} of ${total}` : "";
   pill.title = paused
-    ? `已暂停在${far || " 最开头"}。亮起的部分仍然可以选。点击继续看。`
+    ? `暂停于${far || " 起始处"}。已亮显的对象仍可选择。点击继续查看。`
     : waits
-      ? `正在查看图片${far ? `:${far}` : ""}。节点在那里找到东西后，你的点击就会生效。点击暂停。`
-      : `正在查看图片${far ? `:${far}` : ""}。已亮起的部分马上就能选，之后还会继续亮。点击暂停：已亮起的会保留。`;
+      ? `正在查看图片${far ? `:${far}` : ""}。一旦节点找到该处的对象，你的点击会立即生效。点击暂停。`
+      : `正在查看图片${far ? `:${far}` : ""}。已亮显的对象现在就可以选择，随着查看推进会有更多对象亮显。点击暂停：已亮显的对象保持选中。`;
 }
 
 // Stop looking at this picture for now, or look on. A pause holds until
@@ -2558,6 +2636,10 @@ function finishStroke(face, event, cancelled) {
     if (stroke.soft > 0) mark.s = stroke.soft;
     addMark(face, mark);
   } else if (!stroke.moved) {
+    if (op === 1 && !face.pending.length && fillAt(face, x, y)) {
+      drawInk(face);
+      return;
+    }
     if (op === 1 && waitForLook(face, x, y)) {
       refreshHover(face);
       drawInk(face);
@@ -2870,9 +2952,9 @@ export function mountTouchStage(node, host) {
   nameField.maxLength = 60;
   nameField.spellcheck = false;
   nameBox.append(nameSign, nameField);
-  const newButton = el("button", "ausboss-touch-new", "+ 新区域");
+  const newButton = el("button", "ausboss-touch-new", "+ new");
   newButton.type = "button";
-  newButton.title = "开始新区域：接下来画的内容会有自己的标签，即使它和别的区域相接也一样。";
+  newButton.title = "新建区块：接下来绘制的内容会拥有独立的标签，包括与其他区块相接处。";
   chips.append(chipList, newButton, nameBox);
   root.append(tools, stage, bar, chips);
 
@@ -2908,7 +2990,7 @@ export function mountTouchStage(node, host) {
   const brushLabel = el("div", "ausboss-touch-brush");
   brushLabel.append(el("span"), el("span"));
   const tag = el("div", "ausboss-touch-tag");
-  const fining = el("div", "ausboss-touch-fining", "正在处理细节…");
+  const fining = el("div", "ausboss-touch-fining", "正在处理精细细节…");
   frame.append(img, tint, lit, ink, tag, brushLabel, fining);
 
   const wake = el("div", "ausboss-touch-wake");
@@ -2987,25 +3069,25 @@ export function mountTouchStage(node, host) {
 
   const showPicture = () => { if (!face.inFlight) { face.retries = 0; if (face.pic) face.pic.paused = false; requestRun(face, "scope"); } };
   face.start = button("ausboss-touch-start", "显示图片",
-    "只运行这个节点，图片会显示在这里，指针移过时各部件会亮起。", showPicture, signal);
+    "仅运行此节点，因此图片会显示在此处，其内容会在指针下方亮显。", showPicture, signal);
   wake.append(face.start, hint);
 
   // Tools: what a press does, the brush, undo and clear; on the right, how
   // the picked area is shown.
   face.toolSwitch = makeSlideSwitch({
-    label: "点击或一笔的作用",
+    label: "点击或笔触的作用",
     fit: true,
     options: [
-      { value: "pick", label: "点选", title: "选取：点一下选中它下面的东西，划一笔选中你划过的那些。按住 Ctrl 或用鼠标右键，可把已选的东西再移出。" },
-      { value: "paint", label: "涂抹", title: "涂画：画笔按你画的形状加进遮罩。画到某块区域上的涂画会并入它。按住 Ctrl 或用右键，则改为擦除。" },
-      { value: "erase", label: "擦除", title: "擦除：画笔按你画的形状把遮罩刷掉。按住 Ctrl 或用右键，则改为涂画。" },
+      { value: "pick", label: "Pick", title: "选择：点击选中其下方的对象，笔触选中所划过的对象。按住 Ctrl 或使用鼠标右键可将其移除。" },
+      { value: "paint", label: "Paint", title: "绘制：笔刷按你绘制的精确范围加入 mask。与某个区块相接的笔触会并入该区块。按住 Ctrl 或使用鼠标右键切换为擦除。" },
+      { value: "erase", label: "Erase", title: "擦除：笔刷按你绘制的精确范围擦除 mask。按住 Ctrl 或使用鼠标右键切换为绘制。" },
     ],
     value: face.tool,
     signal,
     onChange: (value) => setTool(face, value),
   });
-  const SIZE_HELP = "画笔有多宽，按图片像素计。在这里或数字上拖动可改。另外：用 [ 和 ] 键，或按住 Alt 在图上点右键左右拖动。";
-  const SOFT_HELP = "画笔边缘有多柔和，用于涂画和擦除：0 是硬边，100 从中心一路淡到最外。在这里或数字上拖动可改。另外：Shift 加 [ 和 ]，或按住 Alt 在图上点右键，向上拖更柔和、向下拖更硬。";
+  const SIZE_HELP = "笔刷宽度，以图片像素计。可拖动此处或数字来调整。也可使用 [ 和 ] 键，或在图片上按住 Alt + 鼠标右键左右拖动。";
+  const SOFT_HELP = "笔刷边缘的柔化程度，用于绘制和擦除：0 为硬边，100 从中心开始完全淡出。可拖动此处或数字来调整。也可使用 Shift + [ 和 ]，或在图片上按住 Alt + 鼠标右键上下拖动（上柔下硬）。";
   face.size = makeScrubInput({
     value: brushSize(face),
     min: BRUSH_SIZE[0],
@@ -3048,8 +3130,8 @@ export function mountTouchStage(node, host) {
   face.sizeField = field("Size", face.size, SIZE_HELP);
   face.softField = field("Soft", face.softBox, SOFT_HELP);
   ensurePanelControls();
-  face.undo = button("ausboss-compact-action", "撤销", "撤销上一次选取，或一次清除。", () => undo(face), signal);
-  face.clear = button("ausboss-compact-action", "清空", "清空所有选取。撤销可以恢复。", () => {
+  face.undo = button("ausboss-compact-action", "Undo", "撤销上一次选择或清除操作。", () => undo(face), signal);
+  face.clear = button("ausboss-compact-action", "Clear", "不选择任何对象。撤销可恢复。", () => {
     dropPending(face);
     face.active = 0;
     face.fresh = 0;
@@ -3087,7 +3169,7 @@ export function mountTouchStage(node, host) {
   // The picture coming in changed (an edit made upstream): this shows the
   // new one, the same way Show picture does.
   face.reload = button("ausboss-touch-btn reload", "",
-    "重新加载图片：只运行这个节点，上游改过的图片就会显示在这里。", showPicture, signal);
+    "重新加载图片：仅运行此节点，因此上游发生变化的图片会显示在此处。", showPicture, signal);
   face.reload.innerHTML = RELOAD_ICON;
   face.reload.setAttribute("aria-label", "重新加载图片");
   tools.append(face.toolSwitch.root, face.sizeField, face.softField, el("div", "ausboss-touch-gap"), face.reload, face.undo, face.clear, face.eye);
@@ -3100,22 +3182,22 @@ export function mountTouchStage(node, host) {
   // Under the picture: what is picked, in words; a dot that shows the edge
   // the settings give; and how the picked area is shown.
   face.readout = el("span", "ausboss-touch-readout quiet");
-  face.before = button("ausboss-touch-btn arrow", "\u2039", "这个选取可能指的上一样东西。", () => swap(face, -1), signal);
-  face.after = button("ausboss-touch-btn arrow", "\u203a", "这个选取可能指的下一样东西。", () => swap(face, 1), signal);
+  face.before = button("ausboss-touch-btn arrow", "\u2039", "此选择前一个可能的对象。", () => swap(face, -1), signal);
+  face.after = button("ausboss-touch-btn arrow", "\u203a", "此选择下一个可能的对象。", () => swap(face, 1), signal);
   face.before.style.display = "none";
   face.after.style.display = "none";
   face.swatch = el("canvas", "ausboss-touch-swatch");
   face.swatch.width = 40;
   face.swatch.height = 40;
-  face.swatch.title = "Grow 和 Soften 给出的边缘效果，用一笔示例展示。";
+  face.swatch.title = "扩张与柔化产生的边缘效果，以一笔笔刷示意。";
   // In "look when I press" mode: the button that looks at the picture.
-  face.lookButton = button("ausboss-touch-btn", "Look", "查看图片，让东西亮起来并显示名称。",
+  face.lookButton = button("ausboss-touch-btn", "Look", "查看图片，让对象亮显并说出其名称。",
     () => { if (!face.inFlight && face.pic) { face.retries = 0; face.pic.paused = false; requestRun(face, "scope"); } }, signal);
   face.lookButton.style.display = "none";
   // The whole subject, or everything but it, in one click: ComfyUI's
   // background-removal model says what the subject is.
-  face.subjectButton = button("ausboss-touch-btn whole", "主体", "", () => addWhole(face, "subject"), signal);
-  face.backgroundButton = button("ausboss-touch-btn whole", "背景", "", () => addWhole(face, "background"), signal);
+  face.subjectButton = button("ausboss-touch-btn whole", "Subject", "", () => addWhole(face, "subject"), signal);
+  face.backgroundButton = button("ausboss-touch-btn whole", "Background", "", () => addWhole(face, "background"), signal);
   // While the node looks at the picture: how far along it is, and a press
   // that pauses it (what is lit stays and can be picked) or looks on.
   face.lookPill = button("ausboss-touch-btn lookpill", "", "", () => {

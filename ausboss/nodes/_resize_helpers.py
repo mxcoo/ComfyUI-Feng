@@ -224,6 +224,8 @@ def resample_batch(
     """
     if not isinstance(batch, torch.Tensor) or batch.ndim != 4:
         raise ValueError("Image Resize 需要 BHWC 格式的批次才能重采样。")
+    if batch.shape[0] == 0:
+        raise ValueError("不能重采样空的图像或遮罩批次。")
     if interpolation not in INTERPOLATION_MODES:
         raise ValueError(
             f"interpolation 只能取 {INTERPOLATION_MODES} 中的一个，收到的是 '{interpolation}'。"
@@ -273,6 +275,15 @@ def apply_resize(
     """
     if not isinstance(image, torch.Tensor) or image.ndim != 4:
         raise ValueError("Image Resize 需要 BHWC 格式的 IMAGE 批次。")
+    if image.shape[0] == 0:
+        raise ValueError("Image Resize 至少需要一张图像；图像批次为空。")
+    if mask is not None:
+        if not isinstance(mask, torch.Tensor) or mask.ndim != 3:
+            raise ValueError("Image Resize 需要 BHW 格式的 MASK。")
+        if mask.shape[0] == 0:
+            raise ValueError("Image Resize 至少需要一张遮罩；遮罩批次为空。")
+        if mask.shape[0] not in (1, image.shape[0]):
+            raise ValueError("Image Resize：遮罩批次必须只有一张，或与图像批次大小一致。")
     image = image.float()
     source_h, source_w = int(image.shape[1]), int(image.shape[2])
     target_w, target_h = resolve_target(

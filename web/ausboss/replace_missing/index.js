@@ -78,7 +78,7 @@ function swapNode(row, graph) {
   try {
     shot = snapshotNode(node, graph);
     fresh = globalThis.LiteGraph.createNode(row.target);
-    if (!fresh) throw new Error("没有定义： " + row.target);
+    if (!fresh) throw new Error("无定义：" + row.target);
     graph.add(fresh);
 
     fresh.pos = [...shot.pos];
@@ -107,7 +107,7 @@ function swapNode(row, graph) {
       // pair fails into the dropped list instead of mis-wiring the graph.
       const link =
         origin && slot != null && slot >= 0 ? linkSlots(origin, input.originSlot, fresh, slot) : null;
-      if (!link) dropped.push(`输入 ${input.name}`);
+      if (!link) dropped.push(`input ${input.name}`);
     }
 
     for (const output of shot.outputs) {
@@ -155,15 +155,15 @@ function applyPlan(rows) {
         droppedCount += dropped.length;
         if (dropped.length) {
           console.warn(
-            `[AusBoss] 替换： ${row.type} #${row.id} 被带过来时缺少 ` +
-              `${dropped.join(", ")} ——请手动重连这些。`
+            `[AusBoss] 替换：${row.type} #${row.id} 被保留但未 ` +
+              `${dropped.join(", ")} — 请手动重新连接。`
           );
         }
       } catch (error) {
         failed.push(row.type);
         console.warn(
-          `[AusBoss] 替换已回滚 ${row.type} #${row.id}；原来的 ` +
-            `节点保留了下来。 ${error?.message || error}`
+          `[AusBoss] 已回滚 ${row.type} #${row.id}；原节点 ` +
+            `已保留。${error?.message || error}`
         );
       }
     }
@@ -172,9 +172,9 @@ function applyPlan(rows) {
     app.canvas?.setDirty?.(true, true);
     notifyAusbossChange();
   }
-  let detail = `已替换 ${replaced.length} 个节点。`;
-  if (droppedCount) detail += ` ${droppedCount} link${droppedCount === 1 ? "" : "s"} 已断开（见控制台）。`;
-  if (failed.length) detail += ` ${failed.length} 已回滚（见控制台）。`;
+  let detail = `Replaced ${replaced.length} node${replaced.length === 1 ? "" : "s"}.`;
+  if (droppedCount) detail += ` ${droppedCount} link${droppedCount === 1 ? "" : "s"} 条连线被丢弃（见控制台）。`;
+  if (failed.length) detail += ` ${failed.length} 个已回滚（见控制台）。`;
   notify(detail, failed.length ? "warn" : "success");
 }
 
@@ -248,7 +248,7 @@ function showPlanDialog(rows) {
   const header = document.createElement("header");
   header.textContent = COMMAND_LABEL;
   dialog.appendChild(header);
-  line(dialog, "ausboss-replace-sub", "预览 —— 应用之前不会改动任何东西。取消勾选某一行就会保留那个节点。");
+  line(dialog, "ausboss-replace-sub", "预览——应用前无更改。取消勾选某行可保留该节点。");
 
   const list = document.createElement("div");
   list.className = "ausboss-replace-list";
@@ -292,13 +292,13 @@ function showPlanDialog(rows) {
 
   const footer = document.createElement("footer");
   const cancel = document.createElement("button");
-  cancel.textContent = "取消";
+  cancel.textContent = "Cancel";
   const apply = document.createElement("button");
   apply.className = "ausboss-replace-apply";
   const close = () => overlay.remove();
   const refreshApply = () => {
     const count = checks.filter((c) => c.check.checked).length;
-    apply.textContent = count ? `替换 ${count} 个节点` : "替换";
+    apply.textContent = count ? `Replace ${count} node${count === 1 ? "" : "s"}` : "Replace";
     apply.disabled = !count;
   };
   for (const { check } of checks) check.addEventListener("change", refreshApply);
@@ -323,7 +323,7 @@ function run() {
   const candidates = collectCandidates(app.graph);
   const rows = planReplacements(candidates, {});
   if (!rows.length) {
-    notify("这个工作流里没有可替换的第三方节点。");
+    notify("此工作流中没有可替换的第三方节点。");
     return;
   }
   // planReplacements copies row data; reattach the live nodes for apply.
@@ -337,7 +337,16 @@ app.registerExtension({
   commands: [
     { id: "AusBoss.ReplaceMissing", label: "AusBoss: " + COMMAND_LABEL, function: run },
   ],
+  // The canvas menu offers the entry only when a node here can be swapped,
+  // so it never sits in the menu doing nothing. The command palette entry
+  // stays and answers with a toast when there is nothing to replace.
   getCanvasMenuItems() {
+    try {
+      const rows = planReplacements(collectCandidates(app.graph), {});
+      if (!rows.some((row) => row.tier === "swap")) return [];
+    } catch (_error) {
+      return [];
+    }
     return [{ content: COMMAND_LABEL, callback: run }];
   },
 });

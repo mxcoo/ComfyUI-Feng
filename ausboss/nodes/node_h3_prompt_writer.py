@@ -5,9 +5,11 @@ from __future__ import annotations
 import inspect
 import sys
 
-from ._h3_cast_helpers import DESCRIBE_PERSON, add_looks, EDIT, JOBS, KEEP, KEEPS_ITS_LENGTH, PERSON, PLACE, START, SWAP, THING, VIDEO_JOBS
+from ._h3_cast_helpers import CLIP_CLOTHES, DESCRIBE_PERSON, DESCRIBE_PERSON_ALL, DESCRIBE_WHO_GOES, add_looks, add_who_goes, EDIT, JOBS, KEEP, KEEPS_ITS_LENGTH, PERSON, PLACE, SHEET, START, SWAP, THING, VIDEO_JOBS
 from ._h3_prompt_helpers import find_beats, find_speech, split_sections, write_prompt
 from ._h3_script_helpers import CAMERAS, LOOKS, script_report
+from ._h3_swap_reader import read_swap
+from ._h3_face_job import DESCRIBE_FACE, FACE, face_jobs, face_wording
 from ._h3_model_asks import BUILT_IN as BUILT_IN_ASKS, parse_asks
 from ._h3_tidy_helpers import TIDY_SYSTEM, tidy_script
 from ._route_errors import safe_route_error
@@ -288,8 +290,10 @@ class AusBossH3PromptWriter:
                         "default": VIDEO_JOBS[0],
                         "tooltip": (
                             "What the video is for: copy its moves, swap the person in it, keep it going, give it "
-                            "a new voice, or change something in it and keep the person (a hat, a shirt). Copy its "
-                            "moves, swap, new voice and change something ignore Seconds and keep the video's length."
+                            "a new voice, or change something in it and keep the person (a hat, a shirt). Swap the "
+                            "face is for a video cut down to one face: every picture shows the new face, and the "
+                            "video keeps its expressions, hair and clothes. All but keep going ignore Seconds and "
+                            "keep the video's length."
                         ),
                     },
                 ),
@@ -358,7 +362,7 @@ class AusBossH3PromptWriter:
             },
         }
 
-    RETURN_TYPES = ("STRING", "IMAGE", "IMAGE", "IMAGE", "IMAGE", "IMAGE", "AUDIO", "AUDIO", "AUDIO", "AUDIO", "INT", "INT", "INT", "BOOLEAN")
+    RETURN_TYPES = ("STRING", "IMAGE", "IMAGE", "IMAGE", "IMAGE", "IMAGE", "AUDIO", "AUDIO", "AUDIO", "AUDIO", "INT", "INT", "INT", "BOOLEAN", "STRING")
     RETURN_NAMES = (
         "prompt",
         "picture_1",
@@ -374,6 +378,7 @@ class AusBossH3PromptWriter:
         "width",
         "height",
         "keeps_clip_sound",
+        "who_goes",
     )
     OUTPUT_TOOLTIPS = (
         "The finished prompt. Wire it into H3's prompt.",
@@ -390,6 +395,8 @@ class AusBossH3PromptWriter:
         "The width of your video, or else of your first picture. Wire it into H3's width.",
         "The height of your video, or else of your first picture. Wire it into H3's height.",
         "On when the finished clip should keep your video's own sound: with clip_sound on, or always for change something.",
+        "Who goes in a person swap, as you typed it. Wire it into Video ControlNet's who, so the person it follows is the "
+        "one you named, in every shot. Empty when nothing is typed or two people go.",
     )
     FUNCTION = "run"
 
@@ -415,17 +422,39 @@ class AusBossH3PromptWriter:
                sound="", music="", clip_sound=False, asks=None):
         asks = asks or {}
         # A clip that keeps its own sound has no room for a score: the finished clip plays the video's sound.
+        # A face swap is written as a person swap with one new person, then reworded for a face (_h3_face_job.py).
+        face = video is not None and video_job == FACE
+        if face:
+            video_job = SWAP
         if video is not None and (video_job == EDIT or (video_job == SWAP and clip_sound)):
             music = ""
         script = with_sound_and_music(script, sound, music)
         pictures = {1: picture_1, 2: picture_2, 3: picture_3, 4: picture_4}
         given = {slot: picture for slot, picture in pictures.items() if picture is not None}
         kinds = {1: job_1, 2: job_2, 3: job_3, 4: job_4}
-        jobs = {slot: kinds[slot] for slot in given}
+        jobs = face_jobs(given) if face else {slot: kinds[slot] for slot in given}
         video_job = "" if video is None else video_job
+        # Who goes, as typed, for Video ControlNet: it finds that person by these words in every piece. Words the
+        # model adds below are left out, since the finder then looks the person up by picture, in the same frames.
+        who_goes = ""
+        swappers = [slot for slot in sorted(jobs) if jobs[slot] in (PERSON, SHEET)]
+        if video_job == SWAP and len(swappers) == 1:
+            who_goes = read_swap(script, jobs).goes.get(swappers[0], "")
         if clip is not None and video_job == SWAP:
-            # The model on clip writes each new person's @N looks like line from their picture, when none is typed.
-            script = add_looks(script, jobs, lambda slot: model_asker(clip, given[slot])(asks.get("describe", DESCRIBE_PERSON), 60))
+            # With nothing typed about who goes, the model on clip names the one person in the clip's first frame.
+            typed = script
+            script = add_who_goes(script, jobs, lambda: model_asker(clip, video[:1])(asks.get("who", DESCRIBE_WHO_GOES), 40))
+            # The model on clip writes each new person's @N looks like line from their picture, when none is typed:
+            # hair, face and clothes, unless the line keeps the clip's clothes. A typed who-goes names the old
+            # person's clothes, not the new ones, so with hair and face only each piece after a cut picked its own
+            # outfit (58 s party clip, 2026-12-04).
+            if face:
+                look, longest = DESCRIBE_FACE, 60
+            elif not CLIP_CLOTHES.search(typed or ""):
+                look, longest = asks.get("full", DESCRIBE_PERSON_ALL), 90
+            else:
+                look, longest = asks.get("describe", DESCRIBE_PERSON), 60
+            script = add_looks(script, jobs, lambda slot: model_asker(clip, given[slot])(look, longest))
         frames = clip_frames(seconds)
         if video_job in KEEPS_ITS_LENGTH:
             frames = video_frames(video.shape[0])
@@ -463,8 +492,11 @@ class AusBossH3PromptWriter:
             speech=speech,
             asks=asks,
         )
+        if face:
+            text = face_wording(text, len(given))
         ordered = [*given.values(), None, None, None, None][: len(PICTURES)]
-        return (text, *ordered, video, video_sound, voice, song, song_under, frames, *clip_shape(video, ordered[0]), keeps_clip_sound)
+        return (text, *ordered, video, video_sound, voice, song, song_under, frames, *clip_shape(video, ordered[0]), keeps_clip_sound,
+                who_goes)
 
     def run(self, script, seconds, full_prompt="", **inputs):
         # The Full prompt tab shows what the node wrote; an edit typed there is sent in its place.
@@ -500,6 +532,8 @@ def _register_routes():
             seconds = min(max(int(body.get("seconds", 8)), 4), LONGEST_SECONDS)
             jobs = {int(slot): job for slot, job in dict(body.get("jobs") or {}).items() if job in JOBS and int(slot) in PICTURES}
             video = body.get("video") if body.get("video") in VIDEO_JOBS else ""
+            if video == FACE:  # Read as the person swap it is written as.
+                video, jobs = SWAP, face_jobs(jobs)
             return web.json_response(script_report(str(body.get("script", ""))[:LONGEST_SCRIPT], seconds, jobs, video))
         except (TypeError, ValueError) as error:
             return web.json_response({"error": safe_route_error(error)}, status=400)

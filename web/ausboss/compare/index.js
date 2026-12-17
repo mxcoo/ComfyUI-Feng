@@ -20,6 +20,8 @@ import {
   SWITCH_NODE_TYPES,
   compareSizeLabel,
   compareSwitchValue,
+  diffLabel,
+  diffPixels,
   findComparePairs,
   normalizeCompareMode,
   sizeAfterErase,
@@ -40,7 +42,9 @@ const DEFAULT_NODE_SIZE = [
   420,
   responsivePreviewHeight(420, 132, 520) + PANEL_CHROME + CAPTION_HEIGHT + 60,
 ];
-const CSS_ID = "ausboss-compare-ui-v6";
+const CSS_ID = "ausboss-compare-ui-v7";
+// Diff reads the pictures at most this big on their longest side.
+const DIFF_MAX_SIDE = 2048;
 const ROOT_GAP = 6;
 const FOOTER_GAP = 8;
 const BADGE_WIDTH = 22;
@@ -59,6 +63,9 @@ function ensureCompareCss() {
 .ausboss-compare-stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;user-select:none;-webkit-user-drag:none;}
 .ausboss-compare-stage.is-empty img{visibility:hidden;}
 .ausboss-compare-stage img.has-alpha{box-sizing:border-box;background-image:repeating-conic-gradient(${CHECKER.light} 0 25%,${CHECKER.dark} 0 50%);background-size:${CHECKER.side * 2}px ${CHECKER.side * 2}px;background-origin:content-box;background-clip:content-box;}
+.ausboss-compare-diff{position:absolute;inset:0;z-index:1;display:none;width:100%;height:100%;object-fit:contain;}
+.ausboss-compare-stage.is-diff .ausboss-compare-diff{display:block;}
+.ausboss-compare-stage.is-diff .ausboss-compare-identity,.ausboss-compare-stage.is-diff .ausboss-compare-seam{display:none;}
 .ausboss-compare-seam{position:absolute;top:0;bottom:0;z-index:2;width:1px;margin-left:-0.5px;background:${BRAND};box-shadow:0 0 4px rgba(0,180,170,.55);opacity:0;pointer-events:none;}
 .ausboss-compare-status{position:absolute;left:7px;top:7px;z-index:3;max-width:calc(100% - 112px);padding:3px 6px;border-radius:4px;background:rgba(0,0,0,.7);color:#b8d3d1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;backdrop-filter:blur(4px);}
 /* Once the previews are up the status has nothing to say, and an empty chip
@@ -105,7 +112,7 @@ function applyClip(state) {
     badge.hidden = left == null;
     if (left != null) badge.style.left = `${left}px`;
   }
-  state.identity.title = seamVisible ? "A 在线左边 · B 在线右边" : `Showing ${state.fraction === 0 ? "B" : "A"}`;
+  state.identity.title = seamVisible ? "线左侧为 A · 右侧为 B" : `Showing ${state.fraction === 0 ? "B" : "A"}`;
   state.identity.setAttribute("aria-label", state.identity.title);
 }
 
@@ -133,6 +140,46 @@ function setReady(state) {
   // Keep loading/error status separate from the image identity label.
   state.status.textContent = "";
   state.caption.textContent = compareSizeLabel(state.refs);
+  syncDiff(state);
+}
+
+// Read both pictures at A's size (B is stretched to it when they differ)
+// and paint what changed. Done once per pair; the result stays on the canvas.
+function renderDiff(state) {
+  const { imageA, imageB, diffCanvas } = state;
+  const scale = Math.min(1, DIFF_MAX_SIDE / Math.max(imageA.naturalWidth, imageA.naturalHeight));
+  const width = Math.max(1, Math.round(imageA.naturalWidth * scale));
+  const height = Math.max(1, Math.round(imageA.naturalHeight * scale));
+  const read = (image) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    context.drawImage(image, 0, 0, width, height);
+    return context.getImageData(0, 0, width, height).data;
+  };
+  const { pixels, changed } = diffPixels(read(imageA), read(imageB));
+  diffCanvas.width = width;
+  diffCanvas.height = height;
+  diffCanvas.getContext("2d").putImageData(new ImageData(pixels, width, height), 0, 0);
+  state.diffOf = state.refs;
+  state.diffText = diffLabel(changed);
+}
+
+// Diff shows on its own canvas over the pictures; the caption adds how much
+// of the picture changed.
+function syncDiff(state) {
+  const on = getMode(state.node) === "diff";
+  state.stage.classList.toggle("is-diff", on);
+  const ready = state.refs && state.loaded >= 2;
+  if (!ready) return;
+  const size = compareSizeLabel(state.refs);
+  if (!on) {
+    state.caption.textContent = size;
+    return;
+  }
+  if (state.diffOf !== state.refs) renderDiff(state);
+  state.caption.textContent = `${size} · ${state.diffText}`;
 }
 
 // After a save the caption names the files as links: ComfyUI often runs on
@@ -141,13 +188,13 @@ function setReady(state) {
 function showSaved(state, files) {
   const links = savedLinks(files);
   if (!links.length) return;
-  state.caption.textContent = "已保存 ";
+  state.caption.textContent = "Saved ";
   links.forEach(({ label, file }, index) => {
     const link = document.createElement("a");
     link.textContent = label;
     link.href = api.apiURL(`/view?${mediaViewQuery(file, "output")}`);
     link.download = file.filename;
-    link.title = `下载 ${file.filename}`;
+    link.title = `Download ${file.filename}`;
     link.addEventListener("pointerdown", (event) => event.stopPropagation());
     state.caption.append(index ? " · " : "", link);
   });
@@ -251,8 +298,8 @@ function pickMode(state, value) {
     syncErase(state);
     if (restOnResult) showResult(state);
     else applyClip(state);
-  } else if (value === "erase") {
-    node.properties.ausboss_compare_mode = "erase";
+  } else if (value === "erase" || value === "diff") {
+    node.properties.ausboss_compare_mode = value;
     syncErase(state);
   } else {
     // Keep the legacy mode key; the optional side property restores new locks.
@@ -262,6 +309,7 @@ function pickMode(state, value) {
     syncErase(state);
     applyToggle(state);
   }
+  syncDiff(state);
   updateModeButtons(state);
   node.setDirtyCanvas?.(true, true);
   if (value !== before) notifyAusbossChange();
@@ -325,11 +373,13 @@ function buildPanel(node) {
   stage.className = "ausboss-compare-stage is-empty";
   const imageA = document.createElement("img");
   const imageB = document.createElement("img");
+  const diffCanvas = document.createElement("canvas");
+  diffCanvas.className = "ausboss-compare-diff";
   const seam = document.createElement("div");
   seam.className = "ausboss-compare-seam";
   const status = document.createElement("div");
   status.className = "ausboss-compare-status";
-  status.textContent = "运行后加载 A/B 预览";
+  status.textContent = "运行以加载 A/B 预览";
   const identity = document.createElement("div");
   identity.className = "ausboss-compare-identity";
   const identityLeft = document.createElement("span");
@@ -342,20 +392,21 @@ function buildPanel(node) {
   // One switch for what the panel does: slide across the pair, hold one of
   // the two, or mix them with the brush. Its marker slides to the choice.
   const modeSwitch = makeSlideSwitch({
-    label: "面板的作用",
+    label: "面板功能",
     // Each choice as wide as its name, so the row still fits a narrow node.
     fit: true,
     options: [
-      { value: "slide", label: "滑动", title: "滑动：线跟着指针划过图片，左边是 A，右边是 B" },
-      { value: "a", label: "A", title: "显示图片 A 并停住" },
-      { value: "b", label: "B", title: "显示图片 B 并停住" },
-      { value: "erase", label: "擦除", title: "擦除：用笔刷把一张图擦掉，让另一张透出来，然后保存这个混合结果" },
+      { value: "slide", label: "Slide", title: "滑动：分割线跟随指针横跨图片，左侧为 A、右侧为 B" },
+      { value: "a", label: "A", title: "显示并固定图片 A" },
+      { value: "b", label: "B", title: "显示并固定图片 B" },
+      { value: "erase", label: "Erase", title: "擦除：用画笔擦除一张图以露出另一张，然后保存混合图" },
+      { value: "diff", label: "Diff", title: "差异：仅高亮显示 A 与 B 之间的变化" },
     ],
     value: "slide",
     signal,
     onChange: (value) => node.__ausbossCompare && pickMode(node.__ausbossCompare, value),
   });
-  stage.append(imageB, imageA, seam, status, identity);
+  stage.append(imageB, imageA, diffCanvas, seam, status, identity);
   const caption = document.createElement("div");
   caption.className = "ausboss-compare-caption";
   const eraser = makeEraser({
@@ -393,9 +444,9 @@ function buildPanel(node) {
   });
 
   const state = node.__ausbossCompare = {
-    node, root, stage, imageA, imageB, seam, status, caption, identity, identityLeft, identityRight,
+    node, root, stage, imageA, imageB, diffCanvas, seam, status, caption, identity, identityLeft, identityRight,
     footer, modeSwitch, eraser, stepper,
-    widget, abort, refs: null, pairs: [], index: 0, fraction: 1, loaded: 0, showingB: false,
+    widget, abort, refs: null, pairs: [], index: 0, fraction: 1, loaded: 0, showingB: false, diffOf: null, diffText: "",
   };
   applyClip(state);
   updateModeButtons(state);
@@ -439,7 +490,7 @@ function buildPanel(node) {
   imageB.addEventListener("load", onImageLoad, { signal });
   const onImageError = () => {
     eraser.setPictures(null);
-    setEmpty(state, "有一张对比预览加载失败");
+    setEmpty(state, "对比预览无法加载");
   };
   imageA.addEventListener("error", onImageError, { signal });
   imageB.addEventListener("error", onImageError, { signal });
@@ -460,16 +511,16 @@ app.registerExtension({
   settings: [
     {
       id: REST_SETTING,
-      name: "停在结果上",
+      name: "固定结果",
       type: "boolean",
       defaultValue: true,
-      category: ["🆎 AusBoss", "图片对比", "停在结果上"],
+      category: ["🆎 AusBoss", "图像对比", "固定结果"],
       tooltip:
-        "指针移开后，Image Compare A/B 的图会取"
-        + "停在：新节点上是 B，或节点里 "
-        + "右键菜单里挑的那张。每次运行后都会做一次，指针每次离开画面时也再来一次 "
-        + "指针离开画面。关：停在画面上 "
-        + "离指针离开处最近的那张，新的一次运行也不会改变它。",
+        "当指针离开时，图像对比 A/B 会显示它"
+        + "所固定的图：新节点上的 B，或节点右键菜单中选择的那张"
+        + "。每次运行后都会固定，且每次指针离开图片时也会"
+        + "再次固定。关：它会停留在指针离开时最接近的图，"
+        + "新的运行不会改变它。",
       onChange(value) {
         restOnResult = value !== false;
       },
@@ -512,6 +563,7 @@ app.registerExtension({
         if (state.refs && state.loaded >= 2) state.eraser.setPictures(state.refs);
         if (getMode(this) === "toggle") applyToggle(state);
         else updateModeButtons(state);
+        syncDiff(state);
       });
     });
     chainCallback(nodeType.prototype, "onExecuted", function (message) {
@@ -519,7 +571,7 @@ app.registerExtension({
       const state = buildPanel(this);
       const pairs = findComparePairs(message);
       showPairs(state, pairs);
-      if (!pairs.length) setEmpty(state, "执行结束，但没有对比预览");
+      if (!pairs.length) setEmpty(state, "执行完成，但没有对比预览");
       app.canvas?.setDirty?.(true, true);
     });
     // Which picture the panel rests on, kept with the workflow.
@@ -528,7 +580,7 @@ app.registerExtension({
       const side = restSide(this);
       const other = side === "A" ? "B" : "A";
       options.unshift(
-        { content: `Show ${other} 指针离开时显示（当前 ${side})`, callback: () => setRestSide(this, other) },
+        { content: `Show ${other} 时显示（当前为 ${side})`, callback: () => setRestSide(this, other) },
         null,
       );
     });

@@ -75,7 +75,7 @@ export function momentStrip(node) {
   const note = el("ausboss-strip-note");
   element.append(ruler, track, note);
   const colours = attachScriptColours(node);
-  const choices = (name) => (node.widgets?.find((widget) => widget.name === name)?.options?.values ?? []).filter((value) => value !== "as typed" && value !== "from the picture");
+  const choices = (name) => (node.widgets?.find((widget) => widget.name === name)?.options?.values ?? []).filter((value) => value !== "按输入" && value !== "来自图片");
   const assist = attachScriptAssist(node, colours.area, colours.layer, () => ({
     pictures: [1, 2, 3, 4].map((number) => ({
       number,

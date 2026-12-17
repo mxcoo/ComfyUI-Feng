@@ -11,15 +11,15 @@ ComfyUI 自定义节点插件。
 | **Feng 图像滤镜（示例）** | `Feng/示例` | IMAGE 进出，支持反相 / 灰度 / 提亮，可选用 MASK 控制作用区域，并带预览输出 |
 | **Feng 文本重复（示例）** | `Feng/示例` | 把文本按次数拼接，用于不接图片时快速验证插件是否正常 |
 
-> 另有 **62 个 AusBoss 节点**（分类 `🆎 AusBoss/…`）随本插件一起安装，界面全中文，
+> 另有 **69 个 AusBoss 节点**（分类 `🆎 AusBoss/…`）随本插件一起安装，界面全中文，
 > 见下面的 [AusBoss 节点包](#ausboss-节点包内置已汉化)。
 
 ## AusBoss 节点包（内置，已汉化）
 
 把 [ComfyUI-AusBoss](https://github.com/ausboss/ComfyUI-AusBoss)（MIT，作者 ausboss）整个包并进了本插件：
 
-- **版本**：2.30.0（上游 `77a3fe1`），随插件升级，不需要另装 AusBoss；
-- **规模**：62 个节点 + 23 条后端路由 + 62 篇节点帮助 + 180 个前端模块 + 13 组示例工作流；
+- **版本**：2.33.1（上游 `696527d5f365`），随插件升级，不需要另装 AusBoss；
+- **规模**：69 个节点 + 23 条后端路由 + 69 篇节点帮助 + 187 个前端模块 + 27 组示例工作流；
 - **语言**：节点名、分类、描述、输入标签与提示、下拉的显示文字、右键别名、帮助文档、所有前端面板文案，全中文。
 
 ### 分类与节点
@@ -37,7 +37,7 @@ ComfyUI 自定义节点插件。
 
 节点内部都有各自的画布控件：图像/视频裁剪带全屏编辑器（缩放、平移、旋转、扩边、局部重绘与拼接），
 比较节点可以滑动/擦除、导出对齐结果与图层 PSD，LoRA 加载器能直接从 Civitai 拉模型信息与触发词，
-工作流开关可以在一条工作流里做分支。每个节点的用法见界面右上角的 **?**（就是那 62 篇中文帮助）。
+工作流开关可以在一条工作流里做分支。每个节点的用法见界面右上角的 **?**（就是那 69 篇中文帮助）。
 
 ### 中文到什么程度
 
@@ -157,14 +157,14 @@ Feng/
 ├── preset_store.py          预设数据读写与缩略图路径校验
 ├── presets/                 presets.json（出厂）+ user_presets.json（自建）+ thumbs/
 ├── ausboss/                 内置的 AusBoss 节点包
-│   ├── __init__.py          注册 62 个节点（V1 映射，由入口桥接进 V3）
+│   ├── __init__.py          注册 69 个节点（V1 映射，由入口桥接进 V3）
 │   ├── nodes/               97 个实现文件 + 23 条 /ausboss/* 路由
 │   ├── zh/                  nodes.json（中文名/描述/标签/提示）+ localize.py（只改展示字段）
 │   ├── locales/zh/          上游自带的中文参考数据
 │   ├── example_workflows/   12 组示例工作流 + 预览图
 │   └── _version.py          PACK_VERSION / UPSTREAM_COMMIT
 ├── tools/check_all.py       加载自检 + 前端静态检查
-├── tools/check_ausboss.py   AusBoss 专项自检（编译、62 节点、汉化覆盖、前端语法）
+├── tools/check_ausboss.py   AusBoss 专项自检（编译、69 节点、汉化覆盖、前端语法）
 ├── tools/check_ausboss_upstream.py  与上游某个 tag/commit 对账
 ├── tools/import_presets.py  从外部风格包导入预设
 ├── web/js/prompt_preset.js  预设面板
@@ -172,7 +172,7 @@ Feng/
 ├── web/ausboss/             内置 AusBoss 的前端（180 个模块）
 │   ├── <feature>/index.js   每个节点的画布控件
 │   ├── shared/              共用模块（编辑器、时间轴、剪贴板…）
-│   ├── docs/                62 篇中文节点帮助
+│   ├── docs/                69 篇中文节点帮助
 │   └── zh_labels/           输入标签的中文化
 ├── docs/                    开发文档
 ├── requirements.txt         第三方依赖
@@ -201,4 +201,4 @@ Feng/
 - Krea / GJJ 离线风格包（397 条）
 - ComfyUI V3 节点 API
 - [ComfyUI-AusBoss](https://github.com/ausboss/ComfyUI-AusBoss)（ausboss，MIT）：本插件内置的
-  62 个节点、前端模块与帮助文档都来自这个包，中文界面是在它之上做的汉化层
+  69 个节点、前端模块与帮助文档都来自这个包，中文界面是在它之上做的汉化层

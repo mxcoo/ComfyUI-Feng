@@ -371,9 +371,12 @@ function ensureCss() {
 .ausboss-timer-digits .tenths{font-size:15px;margin-left:2px;opacity:.78;}
 .ausboss-timer-digits .unit{font-size:10px;margin-left:5px;letter-spacing:.12em;opacity:.55;}
 /* Nodes 2.0 only: the Vue node wraps this panel in a 225px-minimum body and
-   hangs its own pack badge in a footer row; the readout is the whole node. */
+   hangs its own pack badge in a footer row; the readout is the whole node.
+   That row is drawn only while there is a badge to show (none with the
+   source badge set to None), and then the readout's own row is the last
+   one: it must never be the row that is hidden. */
 .lg-node:has(.ausboss-timer){min-width:0!important;}
-.lg-node:has(.ausboss-timer) .bg-component-node-background>div:last-child{display:none;}
+.lg-node:has(.ausboss-timer) .bg-component-node-background>div:last-child:not(:has(.ausboss-timer)){display:none;}
 `;
   document.head.appendChild(style);
 }
@@ -472,9 +475,9 @@ app.registerExtension({
       if (!state || !Array.isArray(options)) return;
       const previous = state.timer.history.slice(0, 5).map(formatElapsed).join(" · ");
       options.unshift(
-        { content: previous ? `Runs: ${previous}` : "还没有完成的运行", disabled: true },
+        { content: previous ? `Runs: ${previous}` : "尚无完成的运行", disabled: true },
         {
-          content: "清空运行计时器记录",
+          content: "重置运行计时器历史",
           callback: () => {
             state.timer = createTimer([]);
             this.properties ??= {};

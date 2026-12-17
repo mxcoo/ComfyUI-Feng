@@ -22,6 +22,7 @@ from ._h3_script_helpers import (
     Moment,
     add_moments,
     add_sound,
+    named_text,
     read_script,
     script_parts,
     speakers,
@@ -51,7 +52,7 @@ def split_sections(text):
     """The six parts of a prompt by name, or None when one is missing."""
     found = {}
     current = None
-    for line in text.split("\n"):
+    for line in text.splitlines():
         name = line.strip().rstrip(":")
         if line.strip().endswith(":") and name in SECTIONS:
             current = found.setdefault(name, [])
@@ -334,9 +335,11 @@ def write_prompt(script, seconds=15.0, camera="", look="", sound="", language="E
         cast.voiced = bool(voice)
         typed = script
         script, cast.appearances = swap_appearances(script, jobs, video)
+        if video == SWAP:
+            cast.carried = read_swap(typed, jobs).carried
         scene = read_script(script)
         cast.notice_people(" ".join(moment.text for moment in scene.moments))
-        problem = cast.problem(" ".join(moment.text for moment in scene.moments))
+        problem = cast.problem(named_text(scene))
         problem = problem or cast.unclear_speaker(scene.moments)
         if problem:
             raise ValueError(problem)
@@ -411,7 +414,10 @@ def find_beats(samples, rate, seconds=30.0):
         [np.abs(np.fft.rfft(samples[index * hop : index * hop + window] * taper)) for index in range(frames)]
     )
     rise = np.maximum(np.diff(np.log1p(1000 * spectra), axis=0), 0).sum(axis=1)
-    rise = np.maximum(rise - np.convolve(rise, np.ones(43) / 43, "same"), 0)
+    smoothing = np.ones(43) / 43
+    if len(rise) < len(smoothing):
+        return []
+    rise = np.maximum(rise - np.convolve(rise, smoothing, "same"), 0)
     if rise.max() <= 0:
         return []
     rise = rise / rise.max()

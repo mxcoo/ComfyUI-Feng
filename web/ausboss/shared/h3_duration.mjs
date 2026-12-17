@@ -39,30 +39,30 @@ export function clipLengthWords(timing) {
     const room = timing.roomFrames ?? Infinity;
     const stops = timing.startSeconds + made / H3_FPS;
     return {
-      title: `H3 用上 ${made} / ${timing.frames} 帧 · ${seconds(made)} s`,
-      note: `H3 会舍掉最后 ${seconds(timing.frames - made)} s，所以在视频里停在 ${String(Number(stops.toFixed(2)))} s。想一点不丢，把片段的 Duration 设成 ${seconds(made)} s${up <= Math.min(room, 15 * H3_FPS) ? ` 或 ${seconds(up)} s` : ""}。`,
+      title: `H3 makes ${made} 的片段 ${timing.frames} frames · ${seconds(made)} s`,
+      note: `H3 舍弃末尾 ${seconds(timing.frames - made)} 秒，停在 ${String(Number(stops.toFixed(2)))} 秒处。要保留完整内容，请将片段时长设为 ${seconds(made)} s${up <= Math.min(room, 15 * H3_FPS) ? ` or ${seconds(up)} s` : ""}.`,
       warn: true,
     };
   }
-  if (made === timing.frames) return { title: `H3 用满 ${made} frames · ${seconds(made)} s`, note: "片段长度本就是 H3 支持的。", warn: false };
-  return { title: `H3 makes ${made} frames · ${seconds(made)} s`, note: `那已经是最短长度；片段有 ${timing.frames} 帧。`, warn: true };
+  if (made === timing.frames) return { title: `H3 使用全部 ${made} frames · ${seconds(made)} s`, note: "片段时长已是 H3 支持的长度。", warn: false };
+  return { title: `H3 makes ${made} frames · ${seconds(made)} s`, note: `这是最短长度；片段共 ${timing.frames} 帧。`, warn: true };
 }
 
 // These video jobs keep the clip's own camera (Python MOVES_ARE and
 // SWAP_VIDEO say so; a new voice or a change keeps the clip as it was shot).
 // "keep going" makes new footage, so its camera is still the user's words.
-const CAMERA_FROM_CLIP = ["copy its moves", "swap the person", "new voice", "change something"];
+const CAMERA_FROM_CLIP = ["复制运镜", "换人", "换声", "修改内容", "换脸"];
 
 // The Camera list's first choice adds no camera words. With a clip wired for
 // one of those jobs that means the clip's own camera, so it reads that way.
 export function cameraChoiceLabel(value, values, node) {
-  if (value !== "as typed" || !node) return undefined;
+  if (value !== "按输入" || !node) return undefined;
   const job = node.widgets?.find((widget) => widget.name === "video_job")?.value;
   return CAMERA_FROM_CLIP.includes(job) && linkSource(node, "video") !== null ? "来自视频" : undefined;
 }
 
 // Keep in step with Python KEEPS_ITS_LENGTH. Other jobs use seconds normally.
 export function clipSetsDuration(node, values) {
-  return ["copy its moves", "swap the person", "new voice", "change something"].includes(values.video_job)
+  return ["复制运镜", "换人", "换声", "修改内容", "换脸"].includes(values.video_job)
     && linkSource(node, "video") !== null;
 }

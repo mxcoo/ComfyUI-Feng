@@ -14,6 +14,7 @@ import {
   STRENGTH_LINK_STYLES, WIRE_LOOKS, installStrengthLinks, sourceTitle, sourceValue, syncStrengthLinks, unlinkRow,
 } from "./strength_links.mjs";
 import { makeScrubInput } from "../shared/scrub_input.mjs";
+import { TYPE_COLOR } from "../shared/theme.mjs";
 import { isAppShortcut, keepKeyInField } from "../shared/canvas_passthrough.mjs";
 import { resetUnknownValues } from "../shared/widget_card_math.mjs";
 import { boxRowInputs, boxRowsWidget, boxesOf, hostBox, rowsInputName, workflowNodes } from "../shared/lora_box.mjs";
@@ -47,6 +48,7 @@ import {
   importSummary,
   isScrubbing,
   loaderLoraEntries,
+  loraFolderClickAction,
   loraFolders,
   loraPickerEntries,
   loraStackKeyAction,
@@ -132,91 +134,91 @@ const SETTINGS_SCHEMA = [
   {
     key: "default_strength", label: "默认强度", type: "number",
     default: 1, min: -10, max: 10, scrub: true, step: 0.05, fineStep: 0.01, decimals: 2,
-    hint: "新加入的 LoRA 从这个强度开始。",
+    hint: "新增 LoRA 的初始强度。",
   },
   {
-    key: "step", label: "强度步长", type: "number",
+    key: "step", label: "强度步进", type: "number",
     default: 0.05, min: 0.01, max: 1, scrub: true, step: 0.01, fineStep: 0.01, decimals: 2,
-    hint: "拖动和方向键的步长。按 Shift 始终按 0.01 步进。",
+    hint: "拖拽和方向键步进。Shift 始终按 0.01 步进。",
   },
   {
     // persist:false - this mirrors THE OPEN NODE's linked state, so it must
     // never become the stored default: new nodes always start unified. (An
     // absorb can flip a node whose imported rows patch model and CLIP
     // differently; that flip stays on that node.)
-    key: "separate_strengths", label: "模型 / CLIP 强度分开设置",
+    key: "separate_strengths", label: "分离 model / CLIP 强度",
     type: "toggle", default: false, persist: false,
-    hint: "这个节点每行显示两个强度框。新节点一律从"
-      + "统一模式开始。",
+    hint: "此节点每行显示两个强度框。新节点默认"
+      + "统一。",
   },
   {
-    key: "strength_wires", label: "关联的强度连线", type: "choice",
+    key: "strength_wires", label: "联动强度连线", type: "choice",
     options: WIRE_LOOKS, default: "shown",
-    hint: "把数值连线拖到某一行会设定该行的强度。shown: "
-      + "连线会画到那一行。on hover: 只有指针在 "
-      + "这个节点或它的来源上时才显示。hidden: 从不绘制；那一行仍会写明 "
-      + "是什么设定了它。",
+    hint: "数字连线拖到行上即设置该行强度。显示："
+      + "连线拉到该行。悬停时：指针停在"
+      + "此节点或其来源上时显示。隐藏：永不绘制；行仍显示"
+      + "由谁设置。",
   },
   {
     key: "strength_bars", label: "强度条", type: "toggle",
     default: true,
-    hint: "每个名字后面有一条以 0 为中心的条：正值时青色向右延伸，"
-      + "负值时红色向左延伸，按整组"
-      + "最大的绝对值铺满整条（最小按 1.0 算）。",
+    hint: "名称后方居中零值条：正值青色向右增长"
+      + "负值红色向左增长，按堆叠中"
+      + "最大幅值缩放（不小于 1.0）。",
   },
   {
     key: "separator", label: "触发词分隔符", type: "text",
     default: ", ", placeholder: '", "',
-    hint: "拼接 triggers 输出。只改这个节点，新节点以后再说。",
+    hint: "拼接 triggers 输出。仅作用于当前节点，后续新节点同样生效。",
   },
   {
-    key: "strict_missing", label: "缺少 LoRA 时停止", type: "toggle",
+    key: "strict_missing", label: "缺失 LoRA 时停止", type: "toggle",
     default: true,
-    hint: "开（默认）：采样前发现某个已启用行的"
-      + "文件找不到，就直接报错并指出文件名。关：跳过那一行，"
-      + "只在控制台留一条警告，照常出图。只改这个节点，新节点以后再说。",
+    hint: "开（默认）：采样前若启用行的"
+      + "文件找不到则报错并命名该文件。关：跳过该行并"
+      + "输出控制台警告并照常渲染。仅作用于当前节点，后续新节点同样生效。",
   },
   {
     key: "hide_extension", label: "隐藏文件扩展名", type: "toggle",
     default: true,
-    hint: "显示 LoRA 名称时不带 .safetensors。",
+    hint: "显示 LoRA 名称时去掉 .safetensors。",
   },
   {
     key: "hide_folders", label: "隐藏文件夹名", type: "toggle",
     default: true,
-    hint: "每行只显示文件名；完整路径留在"
-      + "悬浮提示里，选择器里仍保留文件夹。",
+    hint: "行只显示文件名；完整路径保留在"
+      + "悬停提示中，选择器仍保留文件夹结构。",
   },
   {
     key: "civitai_lookup", label: "Civitai 查询按钮", type: "toggle",
     default: true,
-    hint: "在信息卡里提供一个「获取 Civitai 信息」按钮。点它会"
-      + "从这个浏览器向 civitai.com 查询这一个文件，并把"
-      + "结果存在 LoRA 旁边。你不点就不会发送任何内容。",
+    hint: "信息卡片中提供「获取 Civitai 信息」按钮。点击后"
+      + "从此浏览器向 civitai.com 查询该文件，并保存"
+      + "结果到该 LoRA 旁。点击前不发送任何数据。",
   },
   {
     key: "civitai_picture", label: "Civitai 图片", type: "choice",
     options: ["off", "PG-13", "any"], default: "PG-13",
-    hint: "获取 Civitai 信息时也会把这个 LoRA 的第一张图存到"
-      + "文件旁边，悬停 LoRA 就能看到。PG-13 会跳过 Civitai"
-      + "评为 R 及以上的图片。已有的图片不会被替换。",
+    hint: "获取 Civitai 信息同时保存该 LoRA 的首张图片到"
+      + "文件旁，悬停 LoRA 时显示。PG-13 跳过 Civitai "
+      + "评级 R 及以上的图片。已有的图片不会被替换。",
   },
   {
     key: "name_cut", label: "长名称", type: "choice",
     options: ["end", "middle"], default: "end",
-    hint: "名字放不下时一行怎么缩短。middle 会保留"
-      + "结尾部分，checkpoint 编号（如 _000004000）通常在那里。",
+    hint: "行如何缩短显示不下的名称。中间省略保留"
+      + "末尾可见，checkpoint 编号如 _000004000 通常在末尾。",
   },
   {
-    key: "name_scrub", label: "在名字上拖动调强度", type: "toggle",
+    key: "name_scrub", label: "名称上拖拽调强度", type: "toggle",
     default: true,
-    hint: "在一行的名字上左右拖动可以改它的模型强度，"
-      + "强度条会跟着走。普通单击仍然打开选择器。",
+    hint: "在行名称上左右拖拽改变其 model 强度——"
+      + "强度条跟随移动。普通点击仍打开选择器。",
   },
   {
     key: "thumbnails", label: "预览缩略图", type: "toggle",
     default: true,
-    hint: "悬停 LoRA 时在选择器旁显示封面图。",
+    hint: "悬停 LoRA 时在选择器旁显示海报图。",
   },
 ];
 // Narrowest node at which a row still works: toggle + picker + strength +
@@ -397,6 +399,12 @@ function installStyles() {
     background: transparent; color: inherit; text-align: center; cursor: ew-resize;
     user-select: none; }
   .ausboss-lora-strength:focus { cursor: text; outline: none; user-select: text; }
+  .ausboss-lora-kind { flex: none; width: 11px; padding-left: 3px; display: grid; place-items: center;
+    font: 700 10px system-ui; }
+  .ausboss-lora-strengthbox.kind-model { border-color: ${TYPE_COLOR.MODEL}66; }
+  .ausboss-lora-strengthbox.kind-model .ausboss-lora-kind { color: ${TYPE_COLOR.MODEL}; }
+  .ausboss-lora-strengthbox.kind-clip { border-color: ${TYPE_COLOR.CLIP}59; }
+  .ausboss-lora-strengthbox.kind-clip .ausboss-lora-kind { color: ${TYPE_COLOR.CLIP}; }
   .ausboss-lora-step { flex: none; width: 14px; display: flex; flex-direction: column;
     border-left: 1px solid #3a4047; }
   .ausboss-lora-step button { flex: 1 1 0; border: none; background: transparent; color: #9ba2aa;
@@ -441,7 +449,8 @@ function installStyles() {
   .ausboss-lora-folder-toggle:hover { background: #3a4047; color: ${BRAND}; }
   .ausboss-lora-folder-toggle:focus-visible { outline: 2px solid #9becf5; outline-offset: -2px; }
   .ausboss-lora-folder-toggle[aria-expanded="false"] svg { transform: rotate(-90deg); }
-  .ausboss-lora-folder-count { flex: none; color: #9ba2aa; font-size: 11px; }
+  /* A lit row is the colour of the Add all button, so the button keeps an edge. */
+  .ausboss-lora-folder-option .ausboss-compact-action { border-color: #3a4047; }
   .ausboss-lora-picker-note { padding: 0 10px 8px; color: #9ba2aa; font-size: 11px; }
   /* Tick boxes sit in the gap left of each file in the + LoRA list. */
   .ausboss-lora-option.tickable { position: relative; display: flex; align-items: center; }
@@ -629,10 +638,10 @@ function hideWidget(widget) {
 
 async function fetchLoraList() {
   const response = await api.fetchApi("/ausboss/lora/list");
-  if (!response.ok) throw new Error("读取 LoRA 列表失败。");
+  if (!response.ok) throw new Error("无法列出 LoRA。");
   const data = await response.json();
   if (!Array.isArray(data.loras) || data.loras.some((name) => typeof name !== "string")) {
-    throw new Error("读取 LoRA 列表失败。");
+    throw new Error("无法列出 LoRA。");
   }
   return data.loras;
 }
@@ -956,17 +965,33 @@ function applyRangeTint(input, row, key) {
 
 // ---------- strength boxes ----------
 
+// Without a CLIP plugged into the loader itself its CLIP strengths do nothing
+// (the backend skips them), so the row hides its CLIP box. The number stays
+// saved and the box comes back when a CLIP is plugged in.
+function clipUnplugged(state) {
+  if (state.box) return false;
+  const clip = state.node.inputs?.find((input) => input.name === "clip");
+  return Boolean(clip) && clip.link == null;
+}
+
 function strengthBox(state, index, key) {
   const box = el("div", "ausboss-lora-strengthbox");
   const input = el("input", "ausboss-lora-strength");
+  // Two boxes a row: each wears its wire's colour and letter, M for the
+  // model, C for CLIP, like the core loader's links.
+  if (!linked(state)) {
+    const isModel = key === "strength";
+    box.classList.add(isModel ? "kind-model" : "kind-clip");
+    box.append(el("span", "ausboss-lora-kind", isModel ? "M" : "C"));
+  }
   input.value = state.rows[index][key].toFixed(2);
-  input.dataset.baseTitle = key === "strength"
-    ? "模型强度。左右拖动调整，点击可直接输入，方向键微调。Shift = 细调。"
-    : "CLIP 强度。左右拖动调整，点击可直接输入，方向键微调。Shift = 细调。";
+  input.dataset.baseTitle = (key === "strength"
+    ? "model 强度。左右拖拽调节，点击输入，方向键步进。Shift = 微调。"
+    : "CLIP 强度。左右拖拽调节，点击输入，方向键步进。Shift = 微调。");
   input.readOnly = true;
   input.dataset.ausbossStrength = key;
   // A short name; the tooltip above stays as the longer description.
-  input.setAttribute("aria-label", key === "strength" ? "模型强度" : "CLIP 强度");
+  input.setAttribute("aria-label", key === "strength" ? "model 强度" : "CLIP 强度");
   input.__ausbossRead = () => {
     const entry = linkedEntry(state, index);
     if (entry) return sourceValue(entry)?.toFixed(2) ?? "link";
@@ -1051,7 +1076,7 @@ function strengthBox(state, index, key) {
     const button = el("button");
     button.type = "button";
     button.tabIndex = -1;
-    button.title = `Strength ${direction > 0 ? "up" : "down"} 一档。Shift = 细调。`;
+    button.title = `Strength ${direction > 0 ? "up" : "down"} 一个步进。Shift = 微调。`;
     button.innerHTML = chevronIconSvg(direction > 0);
     button.addEventListener("click", (event) => {
       const coarse = state.settings?.step ?? DEFAULT_STEP;
@@ -1083,7 +1108,7 @@ function decorateStrengthLinks(state) {
     const input = box.querySelector(".ausboss-lora-strength");
     if (!input) continue;
     input.title = entry
-      ? `由「${sourceTitle(entry)}」设定。点击显示。右键该行可解除关联。`
+      ? `由 "${sourceTitle(entry)}" 设置。点击定位该行。右键点击行可断开联动。`
       : input.dataset.baseTitle ?? "";
     if (input.readOnly && input.__ausbossRead) input.value = input.__ausbossRead();
   }
@@ -1109,10 +1134,19 @@ let rememberedCollapsedFolders = new Set();
 // "Start folded" (the default) opens the picker with every folder folded
 // and forgets folds when it closes. "Remember my folds" keeps them.
 const PICKER_FOLDERS_SETTING = "AusBoss.LoraLoader.PickerFolders";
-const START_FOLDED = "默认折叠";
-const REMEMBER_FOLDS = "记住折叠状态";
+const START_FOLDED = "起始折叠";
+const REMEMBER_FOLDS = "记住我的折叠状态";
 const pickerStartsFolded = () =>
   (app.ui?.settings?.getSettingValue?.(PICKER_FOLDERS_SETTING) ?? START_FOLDED) !== REMEMBER_FOLDS;
+
+// A click on a folder's name in the + LoRA list opens or folds it (the
+// default); only its Add all button adds the files. "Add all its LoRAs" is
+// how the name worked before.
+const FOLDER_CLICK_SETTING = "AusBoss.LoraLoader.FolderNameClick";
+const NAME_OPENS_FOLDER = "打开文件夹";
+const NAME_ADDS_FOLDER = "添加其全部 LoRA";
+const folderNameAdds = () =>
+  (app.ui?.settings?.getSettingValue?.(FOLDER_CLICK_SETTING) ?? NAME_OPENS_FOLDER) === NAME_ADDS_FOLDER;
 
 function loadCollapsedFolders() {
   try {
@@ -1146,7 +1180,7 @@ function openPicker(state, index, anchor, { keyboard = false } = {}) {
   const backToStack = (target) => { if (keyboard) focusStackRow(state, target); };
   const pop = el("div");
   const search = el("input", "ausboss-lora-search");
-  search.placeholder = "搜索 LoRA...";
+  search.placeholder = "搜索 LoRA…";
   search.setAttribute("aria-label", "搜索 LoRA");
   // Folds or opens every folder at once. Hidden until the list has folders.
   const foldAll = compactAction("全部折叠");
@@ -1155,10 +1189,10 @@ function openPicker(state, index, anchor, { keyboard = false } = {}) {
   const head = el("div", "ausboss-lora-pickhead");
   head.append(search, foldAll);
   const list = el("div", "ausboss-lora-list");
-  list.append(el("div", "ausboss-lora-empty", "加载中..."));
+  list.append(el("div", "ausboss-lora-empty", "加载中…"));
   pop.append(head, list);
   if (adding) pop.append(el("div", "ausboss-lora-picker-note",
-    "点一个文件即可加入。勾选框（或 Ctrl 点击）可以一次加多个。点文件夹名可整包加入。已在堆栈里的文件会跳过。"));
+    "点击文件添加。勾选框（或 Ctrl-点击）可一次添加多个。文件夹的「全部添加」添加其全部。已在堆叠中的文件会跳过。"));
   const anchorRect = anchor.getBoundingClientRect();
   const fitWidth = () => pickerWidth(widestPickerLabel, anchorRect.width, window.innerWidth);
   const originalRowId = state.rows[index]?.id;
@@ -1220,10 +1254,10 @@ function openPicker(state, index, anchor, { keyboard = false } = {}) {
     button.innerHTML = chevronIconSvg(false);
     button.setAttribute("aria-expanded", String(expanded));
     button.setAttribute("aria-label", `${expanded ? "Collapse" : "Expand"} ${name}`);
-    button.title = `${button.getAttribute("aria-label")}（Alt 点击：连里面每个文件夹一起）`;
+    button.title = `${button.getAttribute("aria-label")}（Alt-点击：含其内部所有文件夹）`;
     button.addEventListener("keydown", keepKeyInField);
     button.addEventListener("click", (event) => {
-      // Only the folder name adds files; its arrow is browse-only.
+      // The arrow only opens or folds; Add all is what adds the files.
       event.stopPropagation();
       // A click made with a key (detail 0) stays on the arrow. A mouse click
       // goes back to the search box, so typing keeps searching.
@@ -1239,15 +1273,16 @@ function openPicker(state, index, anchor, { keyboard = false } = {}) {
     if (kind === "folder") {
       const result = appendFolderRows(state.rows, folders.get(name) ?? [], state.settings?.default_strength ?? 1);
       if (!result.added) {
-        loraToast("这个文件夹里的 LoRA 都已在堆栈中，没有添加任何东西。");
+        loraToast("此文件夹中的每个 LoRA 已在堆叠中，未添加任何内容。");
         return;
       }
       const firstAdded = state.rows.length;
       closePopup();
       commitRows(state, result.rows, { structural: true });
       fitNode(state);
-      loraToast(`已从 ${name} 加入 ${result.added} 个 LoRA。`
-        + (result.skipped ? ` Skipped ${result.skipped} 已在堆栈中。` : ""));
+      loraToast(`Added ${result.added} LoRA${result.added === 1 ? "" : "s"} from ${name}.`
+        + (result.skipped ? ` Skipped ${result.skipped} 已在堆叠中，已跳过。` : "")
+        + ` ${UNDO_KEYS} takes ${result.added === 1 ? "it" : "them"} 可撤销移出。`);
       if (!pointer) backToStack(firstAdded);
       return;
     }
@@ -1267,15 +1302,15 @@ function openPicker(state, index, anchor, { keyboard = false } = {}) {
   const addTicked = ({ pointer = false } = {}) => {
     const result = appendFolderRows(state.rows, ticked, state.settings?.default_strength ?? 1);
     if (!result.added) {
-      loraToast("勾选的 LoRA 都已在堆栈中，没有添加任何东西。");
+      loraToast("每个勾选的 LoRA 已在堆叠中，未添加任何内容。");
       return;
     }
     const firstAdded = state.rows.length;
     closePopup();
     commitRows(state, result.rows, { structural: true });
     fitNode(state);
-    loraToast(`已加入 ${result.added} 个 LoRA。`
-      + (result.skipped ? ` Skipped ${result.skipped} 已在堆栈中。` : ""));
+    loraToast(`Added ${result.added} LoRA${result.added === 1 ? "" : "s"}.`
+      + (result.skipped ? ` Skipped ${result.skipped} 已在堆叠中，已跳过。` : ""));
     if (!pointer) backToStack(firstAdded);
   };
 
@@ -1295,7 +1330,7 @@ function openPicker(state, index, anchor, { keyboard = false } = {}) {
       tickBar = el("div", "ausboss-lora-tickbar");
       const clear = el("button", "ausboss-lora-tickclear", "Clear");
       clear.type = "button";
-      clear.title = "取消勾选全部文件";
+      clear.title = "取消勾选所有文件";
       clear.addEventListener("click", () => {
         ticked.length = 0;
         renderTicks();
@@ -1308,8 +1343,8 @@ function openPicker(state, index, anchor, { keyboard = false } = {}) {
       pop.append(tickBar);
     }
     const count = ticked.length;
-    tickBar.querySelector(".ausboss-lora-tickcount").textContent = `已勾选 ${count} 个`;
-    tickBar.querySelector(".ausboss-lora-add").textContent = `加入勾选的 ${count} 个 LoRA`;
+    tickBar.querySelector(".ausboss-lora-tickcount").textContent = `${count} ticked`;
+    tickBar.querySelector(".ausboss-lora-add").textContent = `Add ${count} LoRA${count === 1 ? "" : "s"}`;
     place();
   };
 
@@ -1370,8 +1405,17 @@ function openPicker(state, index, anchor, { keyboard = false } = {}) {
     option.title = name;
     if (folder) {
       option.classList.add("ausboss-lora-folder-option");
-      option.append(el("span", "ausboss-lora-folder-count", `全部加入 ${count}`));
-      option.title += ` — 全部加入 ${count} 个 LoRA（含子文件夹）。已在堆栈中的文件会跳过。`;
+      const adds = `添加全部 ${count} 个 LoRA，含嵌套文件夹。已在堆叠中的文件会跳过。`;
+      const addAll = compactAction(`全部添加 ${count}`, `${name} — ${adds}`);
+      // Enter on a highlighted folder is the keyboard's way to add it.
+      addAll.tabIndex = -1;
+      addAll.addEventListener("click", (event) => {
+        event.stopPropagation();
+        pick(entry, { pointer: true });
+      });
+      option.append(addAll);
+      option.title += folderNameAdds() ? ` — ${adds}`
+        : " — 点击打开或折叠此文件夹。「全部添加」添加其 LoRA。";
     }
     if (flatIndex === highlight) option.classList.add("highlight");
     if (!folder && name === state.rows[index]?.name) option.classList.add("current");
@@ -1379,14 +1423,14 @@ function openPicker(state, index, anchor, { keyboard = false } = {}) {
     const tickable = adding && !folder && !entry.inStack;
     if (adding && !folder && entry.inStack) {
       option.classList.add("tickable", "instack");
-      option.append(el("span", "ausboss-lora-instack", "已在堆栈"));
+      option.append(el("span", "ausboss-lora-instack", "已在堆叠"));
     } else if (tickable) {
       option.classList.add("tickable");
       const tick = el("button", "ausboss-lora-tick");
       tick.type = "button";
       tick.tabIndex = -1;
-      tick.title = "勾选以和其它文件一起加入";
-      tick.setAttribute("aria-label", `勾选 ${name}`);
+      tick.title = "勾选以批量添加";
+      tick.setAttribute("aria-label", `Tick ${name}`);
       tick.style.left = `${OPTION_PAD_X + Math.min(4, depth) * 12 + 8}px`;
       if (ticked.includes(name)) {
         tick.classList.add("on");
@@ -1438,6 +1482,15 @@ function openPicker(state, index, anchor, { keyboard = false } = {}) {
         search.focus({ preventScroll: true });
         return;
       }
+      // A folder's name opens or folds it, as its arrow does: a stray click
+      // there once added every file under it.
+      const click = folder && loraFolderClickAction({
+        nameAdds: folderNameAdds(), altKey: event.altKey, shiftKey: event.shiftKey,
+      });
+      if (click?.action === "fold") {
+        toggleFolder(name, !currentFolds().has(name), "search", { subtree: click.subtree });
+        return;
+      }
       pick(entry, { pointer: true });
     });
     option.dataset.ausbossFlat = String(flatIndex);
@@ -1455,14 +1508,14 @@ function openPicker(state, index, anchor, { keyboard = false } = {}) {
     foldAll.hidden = !entries.some((entry) => entry.kind === "folder");
     foldAll.textContent = open ? "全部折叠" : "全部展开";
     foldAll.dataset.folds = open ? "1" : "";
-    foldAll.title = open ? "折叠列表里每个文件夹" : "展开列表里每个文件夹";
+    foldAll.title = open ? "折叠列表中所有文件夹" : "展开列表中所有文件夹";
     if (highlight >= 0) highlight = clampHighlight(highlight, options.length);
     list.textContent = "";
     hideHoverThumb();
     if (!entries.length) {
       list.append(el("div", "ausboss-lora-empty",
-        loadError ? "读取 LoRA 列表失败。关掉选择器再试一次。"
-          : names.length ? "没有匹配项。" : "请把 LoRA 文件放到 models/loras。"));
+        loadError ? "无法列出 LoRA。关闭此选择器重试。"
+          : names.length ? "无匹配项。" : "将 LoRA 文件放入 models/loras。"));
       place();
       return;
     }
@@ -1570,7 +1623,7 @@ async function lookUpOnCivitai(serverName, picture = "PG-13", { quiet = false } 
   const hashed = await (await api.fetchApi(
     `/ausboss/lora/hash?name=${encodeURIComponent(serverName)}`
   )).json();
-  if (!hashed.ok) throw new Error(hashed.error || "算不出这个 LoRA 文件的哈希。");
+  if (!hashed.ok) throw new Error(hashed.error || "无法计算此 LoRA 文件的哈希。");
   const response = await fetch(civitaiByHashUrl(hashed.sha256), {
     credentials: "omit", redirect: "error", referrerPolicy: "no-referrer", cache: "no-store",
   });
@@ -1584,18 +1637,18 @@ async function lookUpOnCivitai(serverName, picture = "PG-13", { quiet = false } 
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ name: serverName, info }),
   })).json();
-  if (!saved.ok) throw new Error(saved.error || "没能保存 Civitai 信息。");
+  if (!saved.ok) throw new Error(saved.error || "无法保存 Civitai 信息。");
   if (picture === "off") return { picture: "off" };
   try {
     if (await saveCivitaiPicture(serverName, info, picture === "any")) return { picture: "saved" };
     if (!quiet) {
       loraToast(picture === "any"
-        ? "Civitai 没有这个 LoRA 的图片可保存。"
-        : "Civitai 没有这个 LoRA 符合 PG-13 或更温和分级的图片。");
+        ? "Civitai 没有此 LoRA 的图片可保存。"
+        : "Civitai 没有此 LoRA 的 PG-13 或更温和的图片。");
     }
     return { picture: "none" };
   } catch (error) {
-    if (!quiet) loraToast(`已保存 Civitai 信息，但没保存图片：${civitaiFailureText(error)}`);
+    if (!quiet) loraToast(`已保存 Civitai 信息，但未保存其图片：${civitaiFailureText(error)}`);
     return { picture: "failed" };
   }
 }
@@ -1610,19 +1663,19 @@ async function saveCivitaiPicture(serverName, info, anyRating) {
   const response = await fetch(smallPictureUrl(picture.url), {
     credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store",
   });
-  if (!response.ok) throw new Error(`Civitai 的图片服务器返回了 ${response.status}.`);
-  if (!isCivitaiAddress(response.url)) throw new Error("图片不是从 Civitai 来的。");
+  if (!response.ok) throw new Error(`Civitai 图片服务器返回了 ${response.status}.`);
+  if (!isCivitaiAddress(response.url)) throw new Error("图片来源不是 Civitai。");
   if (!(response.headers.get("content-type") || "").startsWith("image/")) {
-    throw new Error("Civitai 没有返回图片。");
+    throw new Error("Civitai 未发送图片。");
   }
   const blob = await response.blob();
-  if (blob.size > MAX_PICTURE_BYTES) throw new Error("图片太大了。");
+  if (blob.size > MAX_PICTURE_BYTES) throw new Error("图片太大。");
   const saved = await (await api.fetchApi(`/ausboss/lora/picture?name=${encodeURIComponent(serverName)}`, {
     method: "POST",
     headers: { "Content-Type": blob.type || "application/octet-stream" },
     body: blob,
   })).json();
-  if (!saved.ok) throw new Error(saved.error || "保存图片失败。");
+  if (!saved.ok) throw new Error(saved.error || "无法保存图片。");
   pictureSaved();
   return true;
 }
@@ -1637,7 +1690,7 @@ let civitaiRun = null;
 function fetchAllFromCivitai(state) {
   if (state.settings?.civitai_lookup === false) return;
   if (civitaiRun) {
-    if (civitaiRun.state !== state) loraToast("另一个 LoRA Loader 正在获取 Civitai 信息。等它结束，或去那边停掉它。");
+    if (civitaiRun.state !== state) loraToast("另一个 LoRA 加载器正在获取 Civitai 信息。请等待完成，或在那里停止。");
     return;
   }
   const names = state.rows.map((row) => row.name).filter(Boolean)
@@ -1649,7 +1702,7 @@ function fetchAllFromCivitai(state) {
   runCivitaiQueue(names, {
     needsLookup: async (name) => {
       const data = await (await api.fetchApi(`/ausboss/lora/info?name=${encodeURIComponent(name)}`)).json();
-      if (!data.ok) throw new Error(data.error || "没有这个 LoRA。");
+      if (!data.ok) throw new Error(data.error || "无此 LoRA。");
       hasPicture.set(name, Boolean(data.info.has_preview));
       return !data.info.has_civitai;
     },
@@ -1677,8 +1730,8 @@ function fetchAllFromCivitai(state) {
 // While a run works, its node's footer holds one button: how far it is, and
 // a click stops it after the file being fetched.
 function civitaiRunButton(run) {
-  const button = compactAction("", "正在获取这个堆栈里每个 LoRA 的 Civitai 信息 "
-    + "只查还没有信息的，一次一个。点击可在当前这个完成后停止。");
+  const button = compactAction("", "正在为此堆叠中每个尚无信息的 LoRA 获取 Civitai 信息，"
+    + "逐个进行。点击可在当前完成后停止。");
   button.classList.add("ausboss-lora-civitai-run");
   button.addEventListener("click", () => {
     run.stopping = true;
@@ -1693,7 +1746,7 @@ function civitaiRunButton(run) {
 function showCivitaiRun(run) {
   if (!run.button) return;
   run.button.disabled = run.stopping;
-  run.button.textContent = run.stopping ? "正在停止…" : civitaiQueueLabel(run.done, run.total);
+  run.button.textContent = run.stopping ? "停止中…" : civitaiQueueLabel(run.done, run.total);
 }
 
 // ---------- info card ----------
@@ -1705,7 +1758,7 @@ function openInfo(state, index, anchor) {
   // card works for a moved file too.
   const serverName = effectiveLoraName(state, row.name);
   const card = el("div", "ausboss-lora-card");
-  card.append(el("div", "ausboss-lora-empty", "加载中..."));
+  card.append(el("div", "ausboss-lora-empty", "加载中…"));
   openPopup(card, anchor.getBoundingClientRect());
 
   const render = (info) => {
@@ -1720,7 +1773,7 @@ function openInfo(state, index, anchor) {
     const size = formatFileSize(info.size_bytes);
     if (size) {
       const when = Number.isFinite(info.mtime)
-        ? ` · 修改于 ${new Date(info.mtime * 1000).toLocaleDateString()}`
+        ? ` · modified ${new Date(info.mtime * 1000).toLocaleDateString()}`
         : "";
       card.append(el("div", "ausboss-lora-meta", `${size}${when}`));
     }
@@ -1736,7 +1789,7 @@ function openInfo(state, index, anchor) {
     // Civitai info but no picture: say how to get one.
     if (info.has_civitai && !info.has_preview && state.settings?.civitai_lookup !== false
       && state.settings?.civitai_picture !== "off") {
-      card.append(el("div", "ausboss-lora-meta", "还没有预览图。点「刷新 Civitai 信息」可以存一张。"));
+      card.append(el("div", "ausboss-lora-meta", "暂无预览图。点击「刷新 Civitai 信息」保存一张。"));
     }
 
     // One click can change other chips too: the same word can sit in two
@@ -1749,7 +1802,7 @@ function openInfo(state, index, anchor) {
       for (const word of words) {
         const chip = el("button", "ausboss-lora-chip", word);
         chip.type = "button";
-        chip.title = "开关这个触发词是否进入该行的输出";
+        chip.title = "切换此触发词到该行输出";
         const refresh = () => chip.classList.toggle(
           "active", hasTrigger(state.rows[index].triggers, word)
         );
@@ -1768,21 +1821,21 @@ function openInfo(state, index, anchor) {
     };
     chipSection("来自文件", info.file_triggers);
     chipSection("来自 Civitai", info.civitai_triggers);
-    chipSection("你添加的", info.custom_triggers);
+    chipSection("你的词", info.custom_triggers);
 
     if (state.settings?.civitai_lookup !== false) {
       const fetchButton = el(
         "button", "ausboss-lora-add ausboss-lora-fetch", civitaiButtonLabel(info.has_civitai)
       );
       fetchButton.type = "button";
-      fetchButton.title = "从这个浏览器向 civitai.com 查询这一个文件。";
+      fetchButton.title = "从此浏览器向 civitai.com 查询此文件。";
       fetchButton.addEventListener("click", async () => {
         fetchButton.disabled = true;
-        fetchButton.textContent = "获取中...";
+        fetchButton.textContent = "获取中…";
         try {
           const picture = info.has_preview ? "off" : (state.settings?.civitai_picture ?? "PG-13");
           if (!(await lookUpOnCivitai(serverName, picture))) {
-            fetchButton.textContent = "Civitai 上没找到";
+            fetchButton.textContent = "Civitai 上未找到";
             return;
           }
           load();
@@ -1793,7 +1846,7 @@ function openInfo(state, index, anchor) {
         }
       });
       const fetchAll = compactAction("获取全部 LoRA",
-        "逐个为这组中还没有 Civitai 信息的每个 LoRA 获取信息。");
+        "为此堆叠中每个尚无 Civitai 信息的 LoRA 获取信息，逐个进行。");
       fetchAll.classList.add("ausboss-lora-fetch-all");
       fetchAll.disabled = Boolean(civitaiRun);
       fetchAll.addEventListener("click", () => {
@@ -1831,17 +1884,17 @@ function openInfo(state, index, anchor) {
         value: info.range?.[key] ?? null, allowEmpty: true, emptyStart: key === "min" ? 0 : 1,
         placeholder: "any", min: STRENGTH_MIN, max: STRENGTH_MAX,
         step: 0.05, fineStep: 0.01, decimals: 2, width: 76,
-        title: `Suggested ${key === "min" ? "lowest" : "highest"} 强度；留空表示不限。`,
+        title: `Suggested ${key === "min" ? "lowest" : "highest"} 强度；清除则不限制。`,
         onSettle: saveRange,
       });
     }
     range.append(bounds.min.root, el("span", "ausboss-lora-meta", "to"), bounds.max.root);
-    range.title = "这个 LoRA 的建议范围；超出范围的强度会在该行显示为橙色。";
+    range.title = "此 LoRA 的建议范围；超出范围的强度在行上显示橙色。";
     card.append(range);
 
     const custom = el("div", "ausboss-lora-custom");
     const wordInput = el("input");
-    wordInput.placeholder = "添加自己的触发词...";
+    wordInput.placeholder = "添加你自己的触发词…";
     wordInput.addEventListener("keydown", (event) => {
       keepKeyInField(event);
       if (event.key === "Enter" && !isAppShortcut(event)) addButton.click();
@@ -1879,7 +1932,7 @@ function openInfo(state, index, anchor) {
       })
       .catch(() => {
         card.textContent = "";
-        card.append(el("div", "ausboss-lora-empty", "读取 LoRA 信息失败。"));
+        card.append(el("div", "ausboss-lora-empty", "无法读取 LoRA 信息。"));
       });
   };
   load();
@@ -1909,8 +1962,8 @@ function openTemplates(state, anchor) {
     menu.textContent = "";
     const saveRow = el("div", "ausboss-lora-custom");
     const nameInput = el("input");
-    nameInput.placeholder = "另存为...";
-    nameInput.title = "给这个堆栈起名；用已有名字保存会覆盖它";
+    nameInput.placeholder = "将当前保存为…";
+    nameInput.title = "命名此堆叠；覆盖同名会替换原有";
     const saveButton = el("button", "ausboss-lora-add", "Save");
     saveButton.type = "button";
     const save = () => {
@@ -1930,14 +1983,14 @@ function openTemplates(state, anchor) {
 
     const templates = loadTemplates();
     if (!templates.length) {
-      menu.append(el("div", "ausboss-lora-empty", "还没有保存的模板。"));
+      menu.append(el("div", "ausboss-lora-empty", "暂无已保存的模板。"));
       return;
     }
     for (const template of templates) {
       const row = el("div", "ausboss-lora-template-row");
       const apply = el("button", "", template.name);
       apply.type = "button";
-      apply.title = `替换这个节点的所有行，改用 "${template.name}" (${template.rows.length} LoRA${template.rows.length === 1 ? "" : "s"})`;
+      apply.title = `用 "${template.name}" (${template.rows.length} LoRA${template.rows.length === 1 ? "" : "s"})`;
       apply.addEventListener("click", () => {
         closePopup();
         commitRows(state, applyTemplate(template), { structural: true });
@@ -1945,7 +1998,7 @@ function openTemplates(state, anchor) {
       });
       const remove = el("button", "ausboss-lora-template-x", "×");
       remove.type = "button";
-      remove.title = `删除「${template.name}」`;
+      remove.title = `Delete "${template.name}"`;
       remove.addEventListener("click", (event) => {
         event.stopPropagation();
         saveTemplates(removeTemplate(loadTemplates(), template.name));
@@ -1984,7 +2037,7 @@ function addDeleteAll(state, menu, event) {
   menuItem(menu, "🗑 删除全部 LoRA…", () => {
     const confirmation = el("div", "ausboss-lora-menu");
     const message = el("div", "ausboss-lora-empty",
-      `把这个节点上的全部 ${state.rows.length} 行 LoRA 都移除？磁盘上的文件会保留。`);
+      `从此节点移除全部 ${state.rows.length} 行 LoRA？磁盘上的文件会保留。`);
     const cancel = el("button", "", "取消 — 保留 LoRA");
     const remove = el("button", "ausboss-lora-danger", "🗑 是，删除全部行");
     cancel.type = remove.type = "button";
@@ -2011,14 +2064,14 @@ function openRowMenu(state, index, event) {
   const chosen = state.rows.filter((entry) => ids.includes(entry.id));
   const sameGroup = chosen.every((entry) => entry.group && entry.group === chosen[0].group)
     ? chosen[0].group : "";
-  item(count > 1 ? `把这 ${count} LoRAs` : "把这个 LoRA 编组", () => {
+  item(count > 1 ? `将这 ${count} LoRAs` : "分组此 LoRA", () => {
     const name = uniqueGroupName(state.rows);
     commitGroups(state, groupRows(state.rows, ids, name));
     startGroupRename(state, name);
   });
   const others = groupNames(state.rows).filter((name) => name !== sameGroup);
   if (others.length) {
-    menu.append(el("div", "ausboss-lora-menu-sub", count > 1 ? `Move ${count} 移到分组` : "移到分组"));
+    menu.append(el("div", "ausboss-lora-menu-sub", count > 1 ? `Move ${count} 分组` : "移到分组"));
     for (const name of others) {
       item(name, () => commitGroups(state, moveRowsToGroup(state.rows, ids, name))).classList.add("indent");
     }
@@ -2039,7 +2092,7 @@ function openRowMenu(state, index, event) {
     fitNode(state);
   };
   if (state.linkedStrengths?.has(row.id)) {
-    item("断开强度连线", () => {
+    item("断开强度联动", () => {
       unlinkRow(state, row.id);
       decorateStrengthLinks(state);
     });
@@ -2047,7 +2100,7 @@ function openRowMenu(state, index, event) {
   }
   if (curveWired(state)) {
     const follow = !chosen.every((entry) => entry.curve);
-    item(follow ? "跟随强度曲线" : "保持固定强度", () => setFollowsCurve(state, ids, follow));
+    item(follow ? "跟随强度曲线" : "保持恒定强度", () => setFollowsCurve(state, ids, follow));
     menu.append(el("div", "ausboss-lora-menu-rule"));
   }
   item("在上方插入空 LoRA", () => insertEmpty(index));
@@ -2056,14 +2109,14 @@ function openRowMenu(state, index, event) {
     index === 0 && !row.group);
   item("下移", () => commitGroups(state, moveRowInStack(state.rows, index, 1)),
     index === state.rows.length - 1 && !row.group);
-  item("复制", () => {
+  item("Duplicate", () => {
     const copy = { ...state.rows[index], id: newRow().id };
     const rows = state.rows.slice();
     rows.splice(index + 1, 0, copy);
     commitRows(state, rows, { structural: true });
     fitNode(state);
   });
-  item(count > 1 ? `移除这 ${count} LoRAs` : "移除这个 LoRA", () => {
+  item(count > 1 ? `移除这 ${count} LoRAs` : "移除此 LoRA", () => {
     commitGroups(state, state.rows.filter((entry) => !ids.includes(entry.id)));
   }).classList.add("ausboss-lora-danger");
   addDeleteAll(state, menu, event);
@@ -2078,19 +2131,19 @@ function openStackMenu(state, event) {
   item("+ 添加 LoRA…", () => openPicker(state, null, add), !add);
   const ids = state.rows.filter((row) => selectedIds(state).has(row.id)).map((row) => row.id);
   if (ids.length) {
-    item(ids.length > 1 ? `把选中的 ${ids.length} 个 LoRA 编组` : "把选中的 LoRA 编组", () => {
+    item(ids.length > 1 ? `分组选中的 ${ids.length} 个 LoRA` : "分组选中的 LoRA", () => {
       const name = uniqueGroupName(state.rows);
       commitGroups(state, groupRows(state.rows, ids, name));
       startGroupRename(state, name);
     });
   } else if (state.rows.length) {
-    item("编组 LoRA：先用 Ctrl 点击选行", () => {}, true);
+    item("分组 LoRA：先 Ctrl-点击选择行", () => {}, true);
   }
   const groups = groupNames(state.rows);
   if (groups.length) {
     const folded = foldedGroups(state);
     const allFolded = groups.every((name) => folded.has(name));
-    item(allFolded ? "展开全部分组" : "折叠全部分组", () => {
+    item(allFolded ? "展开所有分组" : "折叠所有分组", () => {
       saveFolded(state, new Set(allFolded ? [] : groups));
       renderRows(state);
       fitNode(state);
@@ -2114,14 +2167,14 @@ function openGroupMenu(state, group, event) {
   };
   item("重命名分组", () => startGroupRename(state, group));
   item(folded ? "展开分组" : "折叠分组", () => setGroupFolded(state, group, !folded));
-  item("打开组内全部 LoRA", () => setAll(true), inside.every((row) => row.enabled));
-  item("关闭组内全部 LoRA", () => setAll(false), inside.every((row) => !row.enabled));
+  item("开启其中全部 LoRA", () => setAll(true), inside.every((row) => row.enabled));
+  item("关闭其中全部 LoRA", () => setAll(false), inside.every((row) => !row.enabled));
   item("分组上移", () => commitGroups(state, moveGroup(state.rows, group, -1)),
     state.rows[0]?.group === group);
   item("分组下移", () => commitGroups(state, moveGroup(state.rows, group, 1)),
     state.rows.at(-1)?.group === group);
-  item("取消编组（保留 LoRA）", () => commitGroups(state, ungroupRows(state.rows, members)));
-  item(`删除分组及其中的 ${members.length} LoRA${members.length === 1 ? "" : "s"}`,
+  item("取消分组（保留 LoRA）", () => commitGroups(state, ungroupRows(state.rows, members)));
+  item(`移除分组及其 ${members.length} LoRA${members.length === 1 ? "" : "s"}`,
     () => commitGroups(state, state.rows.filter((row) => row.group !== group)))
     .classList.add("ausboss-lora-danger");
   addDeleteAll(state, menu, event);
@@ -2182,7 +2235,7 @@ function startGroupRename(state, from) {
       return;
     }
     if (hasGroupName(state.rows, to, from)) {
-      loraToast(`已经有叫 "${to}"。换个名字。`);
+      loraToast(`已存在名为 "${to}" 的分组。请换个名称。`);
       renderRows(state);
       return;
     }
@@ -2215,7 +2268,7 @@ function groupHeader(state, stack, item, folded) {
 
   const grip = el("button", "ausboss-lora-grip");
   grip.type = "button";
-  grip.title = "拖动可整体移动分组";
+  grip.title = "拖拽移动整个分组";
   grip.innerHTML = gripIconSvg();
   // A click on the lock of a group a switch sets takes the group over.
   grip.addEventListener("click", () => {
@@ -2239,7 +2292,7 @@ function groupHeader(state, stack, item, folded) {
   // own switch for when the group comes back on.
   const toggle = el("button", `ausboss-lora-toggle${off ? "" : " on"}`);
   toggle.type = "button";
-  toggle.title = "打开或关闭这个分组。组里每个 LoRA 仍保留各自的开关。";
+  toggle.title = "开启或关闭此分组。其中每个 LoRA 保留独立开关。";
   toggle.setAttribute("role", "switch");
   toggle.setAttribute("aria-checked", String(!off));
   toggle.addEventListener("click", () => {
@@ -2251,7 +2304,7 @@ function groupHeader(state, stack, item, folded) {
   const fold = el("button", "ausboss-lora-gfold");
   fold.type = "button";
   fold.innerHTML = chevronIconSvg(false);
-  fold.title = folded ? `展开 ${group}` : `折叠 ${group}`;
+  fold.title = folded ? `Open ${group}` : `Fold ${group}`;
   fold.setAttribute("aria-label", fold.title);
   fold.setAttribute("aria-expanded", String(!folded));
   fold.addEventListener("click", () => setGroupFolded(state, group, !folded));
@@ -2259,7 +2312,7 @@ function groupHeader(state, stack, item, folded) {
   const icon = el("span", "ausboss-lora-gicon");
   icon.innerHTML = folderIconSvg();
   const name = el("span", "ausboss-lora-gname", group);
-  name.title = `${group}。双击重命名；右键查看更多。`;
+  name.title = `${group}。双击重命名；右键更多操作。`;
   head.addEventListener("dblclick", (event) => {
     if (event.target.closest("button, input")) return;
     event.stopPropagation();
@@ -2506,8 +2559,8 @@ function refreshLocks(state) {
     grip.classList.toggle("locked", Boolean(names));
     grip.innerHTML = names ? lockIconSvg() : gripIconSvg();
     grip.title = names
-      ? `这个分组由 ${names}。组里的 LoRA 仍归你所有。点锁接手这个分组，之后开关就不管它了。拖动可整体移动分组。`
-      : "拖动可整体移动分组";
+      ? `此分组由 ${names} 控制开关。其中的 LoRA 仍归你所有。点击锁接管此分组：开关将不再影响它。拖拽移动整个分组。`
+      : "拖拽移动整个分组";
   });
   const rows = state.panel.querySelectorAll(".ausboss-lora-row");
   rows.forEach((rowElement, index) => {
@@ -2518,8 +2571,8 @@ function refreshLocks(state) {
     grip.classList.toggle("locked", Boolean(names));
     grip.innerHTML = names ? lockIconSvg() : gripIconSvg();
     grip.title = names
-      ? `由 ${names}。点锁接手这一行，之后开关就不管它了。拖动可重新排序。`
-      : "拖动可重新排序";
+      ? `由 ${names} 设置。点击锁接管此行：开关将不再影响它。拖拽排序。`
+      : "拖拽排序";
   });
 }
 
@@ -2538,7 +2591,7 @@ function takeRowOver(state, index) {
   refreshLocks(state);
   app.canvas?.setDirty?.(true, true);
   notifyAusbossChange();
-  loraToast(`${rowLabel(state, row.name)} 现在归你了：${ownerNames(owners)} 不再控制它了。`);
+  loraToast(`${rowLabel(state, row.name)} 现在归你所有：${ownerNames(owners)} 不再设置它。`);
 }
 
 // Take a group back from the switches that turn it on and off.
@@ -2554,7 +2607,7 @@ function takeGroupOver(state, group) {
   refreshLocks(state);
   app.canvas?.setDirty?.(true, true);
   notifyAusbossChange();
-  loraToast(`分组 ${group} 现在归你了：${ownerNames(owners)} 不再控制它的开关。`);
+  loraToast(`分组 ${group} 现在归你所有：${ownerNames(owners)} 不再控制其开关。`);
 }
 
 // A renamed group stays with the switches that turn it on and off.
@@ -2593,14 +2646,14 @@ function decorateRows(state) {
     const notes = [row.name];
     if (showBars) {
       button.style.background = strengthBarBackground(shown[index].strength, scale);
-      notes.push(`模型强度 ${shown[index].strength.toFixed(2)}; `
-        + `条形两端为 ±${scale.toFixed(2)}`);
+      notes.push(`model 强度 ${shown[index].strength.toFixed(2)}; `
+        + `条范围 ±${scale.toFixed(2)}`);
     } else {
       button.style.background = "";
     }
     const dup = dups.has(row.name.toLowerCase());
     button.classList.toggle("dup", dup);
-    if (dup) notes.push("重复：另一行加载了同一个 LoRA。");
+    if (dup) notes.push("重复：另一行加载同一个 LoRA。");
     const status = nameStatus(state, row.name);
     button.classList.toggle("moved", status?.status === "remapped");
     button.classList.toggle(
@@ -2608,17 +2661,17 @@ function decorateRows(state) {
       status?.status === "missing" || status?.status === "ambiguous",
     );
     if (status?.status === "remapped") {
-      notes.push(`不在它保存的位置；本次运行将使用 "${status.name}".`);
+      notes.push(`不在保存路径；运行时将使用 "${status.name}".`);
     } else if (status?.status === "missing") {
       notes.push(
         state.onMissingWidget?.value === "skip"
-          ? "models/loras 里没有匹配的文件——运行时这一行会被跳过"
-            + "（「缺少 LoRA 时停止」为关）。"
-          : "models/loras 里没有匹配的文件——运行会在采样前停下。请"
-            + "修改这一行，或在齿轮菜单里关掉「缺少 LoRA 时停止」来跳过它。",
+          ? "models/loras 中无匹配文件 — 运行时跳过此行"
+            + "（「缺失 LoRA 时停止」已关）。"
+          : "models/loras 中无匹配文件 — 采样前运行停止。修复"
+            + "此行，或在齿轮菜单关闭「缺失 LoRA 时停止」以跳过。",
       );
     } else if (status?.status === "ambiguous") {
-      notes.push("有多个文件同名——选一个来确定。");
+      notes.push("多个文件匹配此名称 — 选择一个以确定。");
     }
     button.title = notes.join("\n");
   });
@@ -2665,7 +2718,7 @@ async function runReconnect(state, { quiet = false } = {}) {
   try {
     list = await fetchLoraList();
   } catch {
-    if (!quiet) loraToast("刷新 LoRA 列表失败。");
+    if (!quiet) loraToast("无法刷新 LoRA 列表。");
     return;
   }
   state.available = list;
@@ -2690,18 +2743,21 @@ async function runReconnect(state, { quiet = false } = {}) {
   }
   if (!quiet || repaired) {
     const lead = repaired
-      ? `Reconnected ${repaired} 条 LoRA 路径${repaired === 1 ? "" : "s"}`
+      ? `Reconnected ${repaired} 个 LoRA 路径已重新连接${repaired === 1 ? "" : "s"}`
       : "LoRA 列表已刷新";
     if (unresolved) {
-      loraToast(`${lead}; ${unresolved} row${unresolved === 1 ? "" : "s"} 行仍然缺失。`);
+      loraToast(`${lead}; ${unresolved} row${unresolved === 1 ? "" : "s"} 行仍缺失。`);
     } else {
-      loraToast(repaired ? `${lead}.` : `${lead}；每一行都指向真实存在的文件。`);
+      loraToast(repaired ? `${lead}.` : `${lead}；每行都指向真实文件。`);
     }
   }
 }
 
+// The undo keys as this computer names them, for messages.
+const UNDO_KEYS = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? "") ? "Cmd+Z" : "Ctrl+Z";
+
 function loraToast(detail) {
-  showToast({ summary: "LoRA 加载器 \u{1F18E}", detail, life: 7000 });
+  showToast({ summary: "LoRA 加载器 🆎", detail, life: 7000 });
 }
 
 async function runImportChain(state) {
@@ -2719,7 +2775,7 @@ async function runImportChain(state) {
   // A snapshot cannot reproduce values calculated by another node at run time.
   if (sources.some((loader) => loader.inputs?.some((input) => input.link != null
       && !["MODEL", "CLIP"].includes(String(input.type).toUpperCase())))) {
-    loraToast("有来源加载器的 LoRA 设置已联动。吸收前请先断开这些设置；来源加载器会保持启用。");
+    loraToast("来源加载器已联动 LoRA 设置。吸收前请断开这些设置；来源加载器保持激活。");
     return;
   }
   const entriesOf = (loader) => loaderLoraEntries({
@@ -2789,8 +2845,8 @@ async function runImportChain(state) {
     missing,
     ambiguous,
   }) + (separated
-    ? "导入的行对模型和 CLIP 的修补方式不同，所以这个节点"
-      + "现在会显示两个强度框。"
+    ? " 导入的行分别 patch model 和 CLIP，因此此节点"
+      + "现在显示两个强度框。"
     : ""));
 }
 
@@ -2801,12 +2857,12 @@ function openSettings(state, anchor) {
     ...SETTINGS_SCHEMA,
     {
       key: "_import_chain",
-      label: "吸收链上的 LoRA",
+      label: "吸收链路 LoRA",
       type: "action",
       button: "Absorb",
-      hint: "把这个节点模型链上接的所有 LoRA 加载器——"
-        + "上游和下游——都收进这个堆栈，并把那些"
-        + "节点设为旁路；图算出来的结果不变。",
+      hint: "拉取接入此节点 model 链路的每个 LoRA 加载器——"
+        + "上游和下游——进此堆叠，并绕过那些节点；"
+        + "计算结果保持不变。",
       onAction: () => {
         closeSettingsMenu();
         runImportChain(state);
@@ -2814,12 +2870,12 @@ function openSettings(state, anchor) {
     },
     ...(state.settings?.civitai_lookup === false ? [] : [{
       key: "_civitai_all",
-      label: "为全部 LoRA 获取 Civitai 信息",
+      label: "为每个 LoRA 获取 Civitai 信息",
       type: "action",
       button: "获取全部 LoRA",
-      hint: "逐个查询这组中还没有 Civitai 信息的每个 LoRA，一次一个，"
-        + "方式与信息卡里的按钮相同。"
-        + "节点底部会显示进度；点击那里可停止。",
+      hint: "查询此堆叠中每个尚无 Civitai 信息的 LoRA，"
+        + "逐个进行，与信息卡片的按钮相同。"
+        + "节点底部显示进度；点击停止。",
       onAction: () => {
         closeSettingsMenu();
         fetchAllFromCivitai(state);
@@ -2832,16 +2888,16 @@ function openSettings(state, anchor) {
     const onBox = Boolean(rowsInputName(state.node));
     menuSchema.unshift({
       key: "_box_rows",
-      label: "行显示在盒子上",
+      label: "盒子上显示行",
       type: "action",
-      button: onBox ? "收回" : "Show",
+      button: onBox ? "取回" : "Show",
       hint: onBox
-        ? "这些行显示在这个子图所在的盒子上。「收回」会把它们"
-          + "放回这个加载器里，由你进来的那个盒子持有；"
-          + "之后盒子的每个副本都会跑这些行。"
-        : "把这些行显示在这个子图所在的盒子表面上，在那里"
-          + "它们可以被开关，也可以由 Workflow Switches 控制。盒子的每个"
-          + "副本都保留自己的行。",
+        ? "行显示在此子图所在的盒子上。「取回」将它们"
+          + "放回此加载器内，进入时的盒子持有它们；"
+          + "盒子的每个副本都运行这些行。"
+        : "将这些行显示在此子图所在的盒子表面，"
+          + "可在那里开关，并由工作流开关设置。"
+          + "盒子的每个副本保留自己的行。",
       onAction: () => {
         closeSettingsMenu();
         if (onBox) rowsBackInside(state);
@@ -2853,7 +2909,7 @@ function openSettings(state, anchor) {
     scope: SETTINGS_SCOPE,
     schema: menuSchema,
     anchor: anchor.getBoundingClientRect(),
-    title: "LoRA Loader 设置",
+    title: "LoRA 加载器设置",
     // The menu reflects THIS node's live state where the two overlap.
     initial: {
       ...state.settings,
@@ -3003,8 +3059,8 @@ function renderRows(state) {
     `ausboss-lora-toggle ausboss-lora-master${overall === "on" ? " on" : overall === "mixed" ? " mixed" : ""}`
   );
   master.type = "button";
-  master.title = "总开关：混合状态下点会先记住你的设置再全部打开；"
-    + "已全开时点会全部关闭；全关时点会恢复你保存的设置";
+  master.title = "切换全部 LoRA：混合保存你的设置并全部开启；"
+    + "开全部关闭；关恢复你保存的设置";
   // The master pill remembers the mixed setup it destroys,
   // so an accidental click is always one more click from home.
   master.addEventListener("click", () => {
@@ -3014,17 +3070,17 @@ function renderRows(state) {
   });
   const templates = el("button", "ausboss-lora-gear", "▤");
   templates.type = "button";
-  templates.title = "LoRA 模板：保存当前堆栈，或套用已保存的模板";
+  templates.title = "LoRA 模板：保存此堆叠，或应用已保存的模板";
   templates.addEventListener("click", () => openTemplates(state, templates));
   const recheck = el("button", "ausboss-lora-gear");
   recheck.type = "button";
-  recheck.title = "重新检查 LoRA 文件：刷新列表，并把"
-    + "文件搬走或回来了的行重新接上";
+  recheck.title = "重新检查 LoRA 文件：刷新列表并重新连接"
+    + "文件已移动或已恢复的行";
   recheck.innerHTML = reloadIconSvg();
   recheck.addEventListener("click", () => runReconnect(state));
   const gear = el("button", "ausboss-lora-gear");
   gear.type = "button";
-  gear.title = "LoRA Loader 设置";
+  gear.title = "LoRA 加载器设置";
   gear.innerHTML = gearIconSvg();
   gear.addEventListener("click", () => openSettings(state, gear));
   const group = el("div", "ausboss-lora-bargroup");
@@ -3050,9 +3106,9 @@ function renderRows(state) {
     openStackMenu(state, event);
   });
   if (!state.rows.length) {
-    const blank = el("button", "ausboss-lora-blank", "还没有 LoRA");
+    const blank = el("button", "ausboss-lora-blank", "暂无 LoRA");
     blank.type = "button";
-    blank.title = "添加 LoRA";
+    blank.title = "添加一个 LoRA";
     blank.addEventListener("click", addRowAndPick);
     stack.append(blank);
   }
@@ -3073,16 +3129,16 @@ function renderRows(state) {
     rowElement.tabIndex = 0;
     rowElement.dataset.rowId = row.id;
     rowElement.setAttribute("role", "group");
-    rowElement.setAttribute("aria-label", row.name || "空的 LoRA 行");
+    rowElement.setAttribute("aria-label", row.name || "空 LoRA 行");
     rowElement.setAttribute("aria-keyshortcuts", "ArrowUp ArrowDown ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight Space Enter Escape");
-    rowElement.title = "上下键选行，空格开关，左右键改强度。"
-      + "按住 Shift 步长更小；回车选文件。";
+    rowElement.title = "上/下选择行，空格切换，左/右改变强度。"
+      + "按住 Shift 微调步进；Enter 选择文件。";
     if (!row.enabled) rowElement.classList.add("off");
     if (row.group_off) rowElement.classList.add("groupoff");
 
     const grip = el("button", "ausboss-lora-grip");
     grip.type = "button";
-    grip.title = "拖动可重新排序";
+    grip.title = "拖拽排序";
     grip.innerHTML = gripIconSvg();
     grip.addEventListener("pointerdown", (event) => {
       // A lone row can still be dragged out of its group.
@@ -3090,7 +3146,7 @@ function renderRows(state) {
       event.preventDefault();
       hideHoverThumb();
       startStackDrag(state, stack, [rowElement], grip, event,
-        { kind: "row", id: row.id, label: row.name ? rowLabel(state, row.name) : "空的 LoRA 行" });
+        { kind: "row", id: row.id, label: row.name ? rowLabel(state, row.name) : "空 LoRA 行" });
     });
     // A click on the lock of a row a switch sets takes the row over (a drag
     // that moved the row is no click).
@@ -3104,7 +3160,7 @@ function renderRows(state) {
 
     const toggle = el("button", `ausboss-lora-toggle${row.enabled ? " on" : ""}`);
     toggle.type = "button";
-    toggle.title = "启用或停用这个 LoRA";
+    toggle.title = "启用或禁用此 LoRA";
     // The pill only shows its state by colour and position.
     toggle.setAttribute("role", "switch");
     toggle.setAttribute("aria-checked", String(row.enabled));
@@ -3120,11 +3176,11 @@ function renderRows(state) {
     const name = el("button", "ausboss-lora-name");
     name.append(row.name
       ? nameLabel(rowLabel(state, row.name))
-      : el("span", "ausboss-lora-label", "选择一个 LoRA..."));
+      : el("span", "ausboss-lora-label", "选择 LoRA…"));
     // The visible text may be shortened; a screen reader gets the whole name.
     if (row.name) name.setAttribute("aria-label", rowLabel(state, row.name));
     name.type = "button";
-    name.title = row.name || "从 models/loras 里选一个 LoRA";
+    name.title = row.name || "从 models/loras 选择 LoRA";
     if (!row.name) name.classList.add("empty");
     // The name is also a scrub surface - the bar behind it
     // makes it the natural drag target for model strength. The shared dead
@@ -3185,8 +3241,8 @@ function renderRows(state) {
       const mark = el("button", `ausboss-lora-curve${row.curve ? " on" : ""}`);
       mark.type = "button";
       mark.title = row.curve
-        ? "这个 LoRA 跟随强度曲线。点击改为固定强度。"
-        : "这个 LoRA 保持同一强度。点击让它跟随强度曲线。";
+        ? "此 LoRA 跟随强度曲线。点击保持恒定。"
+        : "此 LoRA 保持恒定强度。点击使其跟随强度曲线。";
       mark.setAttribute("role", "switch");
       mark.setAttribute("aria-checked", String(Boolean(row.curve)));
       mark.innerHTML = '<svg width="14" height="10" viewBox="0 0 14 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M1 2 C5 2 6 8 13 8"/></svg>';
@@ -3194,11 +3250,11 @@ function renderRows(state) {
       rowElement.append(mark);
     }
     rowElement.append(strengthBox(state, index, "strength"));
-    if (!linked(state)) rowElement.append(strengthBox(state, index, "strength_clip"));
+    if (!linked(state) && !clipUnplugged(state)) rowElement.append(strengthBox(state, index, "strength_clip"));
 
     const info = el("button", "ausboss-lora-info", "i");
     info.type = "button";
-    info.title = "预览图、基础模型和触发词";
+    info.title = "预览、基础模型和触发词";
     info.addEventListener("click", () => openInfo(state, index, info));
     rowElement.append(info);
 
@@ -3233,7 +3289,7 @@ function renderRows(state) {
   const add = el("button", "ausboss-lora-add", "+ LoRA");
   add.type = "button";
   add.addEventListener("click", addRowAndPick);
-  add.title = "选一个 LoRA，或点文件夹名把这个文件夹的 LoRA 全部加入。";
+  add.title = "选择一个 LoRA，或用文件夹的「全部添加」添加其全部 LoRA。";
   actions.append(add);
   if (civitaiRun?.state === state) actions.append(civitaiRunButton(civitaiRun));
   stack.append(actions);
@@ -3295,7 +3351,7 @@ function isLoader(node) {
 }
 
 function boxTitle(box) {
-  return String(box?.title || "这个盒子").replace(/\s*🆎\s*$/u, "");
+  return String(box?.title || "此盒子").replace(/\s*🆎\s*$/u, "");
 }
 
 // Where a card's rows are kept, and so what it shows and edits:
@@ -3318,10 +3374,10 @@ function rowsSource(state) {
   if (!widget) {
     return {
       widget: own, owner: { node, name: "loras" }, readOnly: true,
-      note: "每个装着这个子图的盒子都会在表面上设置这些行。",
+      note: "持有此子图的每个盒子在其表面设置这些行。",
     };
   }
-  return { widget, owner: { node: box, name: fed }, note: `这些行由盒子 "${boxTitle(box)}".` };
+  return { widget, owner: { node: box, name: fed }, note: `这些行设置在盒子 "${boxTitle(box)}".` };
 }
 
 // Follow the rows to wherever they are kept now. Returns true when the card
@@ -3386,7 +3442,7 @@ function showRowsOnBox(state) {
   const slot = node.inputs?.find((input) => input.name === "loras");
   const inputNode = subgraph?.inputNode;
   if (!slot || typeof inputNode?.connectByType !== "function" || typeof subgraph.removeInput !== "function") {
-    loraToast("这个 ComfyUI 版本不支持在盒子上显示行。");
+    loraToast("此 ComfyUI 版本无法在盒子上显示行。");
     return;
   }
   const before = new Set(subgraph.inputs ?? []);
@@ -3396,14 +3452,14 @@ function showRowsOnBox(state) {
   const added = (subgraph.inputs ?? []).find((input) => !before.has(input));
   if (!added || rowsInputName(node) !== added.name) {
     if (added) subgraph.removeInput(added);
-    loraToast("这些行未能显示在盒子上。");
+    loraToast("无法在盒子上显示这些行。");
     return;
   }
   for (const box of boxesOf(subgraph, workflowNodes(rootGraph()))) syncBoxCards(box);
   syncRows(state);
   app.canvas?.setDirty?.(true, true);
   notifyAusbossChange();
-  loraToast("这些行现在显示在盒子上了。盒子的每个副本都保留自己的行。");
+  loraToast("这些行现在显示在盒子上。盒子的每个副本保留自己的行。");
 }
 
 // Put the rows back inside the loader. It keeps the rows of the box the
@@ -3429,7 +3485,7 @@ function rowsBackInside(state) {
   syncRows(state);
   app.canvas?.setDirty?.(true, true);
   notifyAusbossChange();
-  loraToast("这些行已回到加载器里。");
+  loraToast("这些行已放回加载器内。");
 }
 
 // A box shows one card for each loader inside whose rows came up to it.
@@ -3646,8 +3702,18 @@ app.registerExtension({
       options: [START_FOLDED, REMEMBER_FOLDS],
       defaultValue: START_FOLDED,
       category: ["🆎 AusBoss", "LoRA 加载器", "选择器文件夹"],
-      tooltip: "「Start folded」打开 + LoRA 列表时所有文件夹都是折起的。"
-        + "「Remember my folds」按你在本浏览器里上次留下的样子打开。",
+      tooltip: "「起始折叠」打开 + LoRA 列表时所有文件夹折叠。"
+        + "「记住我的折叠状态」按你在此浏览器中离开时的方式打开。",
+    },
+    {
+      id: FOLDER_CLICK_SETTING,
+      name: "+ LoRA 列表：点击文件夹名称",
+      type: "combo",
+      options: [NAME_OPENS_FOLDER, NAME_ADDS_FOLDER],
+      defaultValue: NAME_OPENS_FOLDER,
+      category: ["🆎 AusBoss", "LoRA 加载器", "文件夹名称点击"],
+      tooltip: "打开文件夹：名称打开或折叠它，其「全部添加」按钮添加其 LoRA。"
+        + "添加其全部 LoRA：点击名称添加全部，与之前一致。",
     },
   ],
   setup() {
@@ -3673,6 +3739,11 @@ app.registerExtension({
     chainCallback(nodeType.prototype, "onConnectionsChange", function () {
       syncLoraFiles(this);
       if (this.__ausbossLoraState) curveLinksChanged(this.__ausbossLoraState);
+      const state = this.__ausbossLoraState;
+      if (state && !linked(state) && state.clipUnplugged !== clipUnplugged(state)) {
+        state.clipUnplugged = clipUnplugged(state);
+        renderRows(state);
+      }
     });
   },
   // A box (subgraph node) shows the rows of a loader inside once they come

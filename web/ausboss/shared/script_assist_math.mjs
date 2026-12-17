@@ -12,7 +12,7 @@ export const CHEAT_SHEET = [
   { code: "music:", text: "单独一行：音乐。有音乐会把这个片段调得更响。" },
   { code: "camera:", text: "单独一行：镜头怎么动，比如推近或者手持。" },
   { code: "look:", text: "单独一行：风格，比如动漫或者水彩。" },
-  { code: "no cuts", text: "写在文字里任何位置：整条都别切镜头。" },
+  { code: "不切镜", text: "写在文字里任何位置：整条都别切镜头。" },
 ];
 
 const LABELS = [

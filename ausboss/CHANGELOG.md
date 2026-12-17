@@ -2,6 +2,224 @@
 
 All notable changes to ComfyUI-AusBoss are documented here.
 
+## 2.33.1 - 2026-12-16
+
+- **The pack's tests no longer need pymatting.** One Stitch Inpaint test
+  still loaded it after 2.33.0 moved the edge fix onto the pack's own code,
+  so the test run failed on installs without it. The nodes are unchanged.
+
+## 2.33.0 - 2026-12-15
+
+- **Stitch Inpaint's Seamless edges and Fix edge halo need nothing extra to
+  install.** Both used to need a package many ComfyUI installs do not have
+  (OpenCV, pymatting), and without it they quietly pasted as if the switch
+  were off. They now run on the pack's own code, give about the same result
+  as before, and take about 0.1 s a frame.
+- **New nodes: Follow Crop 🆎 and Follow Paste 🆎.** Follow Crop cuts a square
+  out of a video that stays on whatever your mask marks, such as a face, so
+  a model can redraw it large. Follow Paste puts the redrawn square back,
+  only where the mask was, in your clip's colours.
+- **H3 Prompt Writer can swap just the face.** The new video job
+  **swap the face** is for a video cut down to one face. Every picture
+  shows the new person, and the video keeps its expressions, mouth
+  movement, hair and clothes.
+- **LoRA Loader 🆎 colours the model and CLIP strengths.** With separate
+  model and CLIP strengths, the model box is purple with an M and the CLIP
+  box yellow with a C, the colours of their wires. With no CLIP plugged in,
+  the CLIP box is hidden, since that number is not used.
+- **A red × clears the picked picture or video.** Image Crop + Rotate + Pad,
+  the two video crop nodes and Load Image + Pad have a small × next to the
+  file name that un-picks it.
+- **Save Video shows where it saves.** Before a run it shows the path the
+  file will get; after a run, the name of the file it saved.
+- **The video Timing card shows its boxes before a video is chosen.** They
+  are empty and greyed out until there is a clip to time.
+- **"Replace with AusBoss nodes" shows only when it can swap something.**
+  The right-click entry stays out of the menu on a workflow with nothing to
+  replace.
+- **The Upscale Compare example now starts on Kandinsky SR.** In a round of
+  real photos it gave the most detail; SeedVR2 came close and is faster, and
+  4x-UltraSharpV2 was the softest. Both stay ticked under **Compare**, and
+  the note now lists Kandinsky SR and `ae.safetensors` as the files to get.
+- **H3 Prompt Writer 🆎 no longer leaves typed sentences out of a swap.** With
+  **swap the person**, a sentence that only goes on describing the new person
+  ("Her skin is smooth, even and youthful.") now joins their look, and any
+  other sentence the writer could not place ("Her hair and hands stay as they
+  are.") is written into the prompt as typed. In a sentence it did read,
+  only the words left over go on, so the swap is never said twice. Before,
+  both were dropped and only the not-used list on the node showed it. Words
+  that truly cannot be used are still listed, and the list now matches the
+  prompt. "Replace the woman's face with the face of @1" now reads as the
+  woman going.
+- **H3 Prompt Writer: a camera line can name a picture.** "camera: slow push
+  in on @2" now counts as naming Picture 2, so it no longer stops the run
+  with "no line names @2", and H3 gets the picture's label in place of a bare
+  @2. When an @ number is stuck to a word, like "@2s bag" or "@2woman", the
+  error now says to put a space after it.
+- **Image Compare 🆎: a new Diff mode shows only what changed.** B turns dim
+  gray and every spot that differs from A lights up in teal, brighter the
+  more it changed. The caption says how much of the picture changed. In the
+  erase view, a **Diff** switch lights up what still differs, so you can see
+  where to paint; the glow is on screen only and never saved or copied.
+- **Stitch Inpaint 🆎: a new Seamless option hides a leftover seam.** When
+  the new area comes back a little lighter, darker or a different colour,
+  its colours bend to meet your picture at the edge and its detail stays.
+  It is off by default, so existing workflows paste as before, and it works
+  with the classic seam only. It needs OpenCV; without it the paste is
+  unchanged and the console says so once.
+- **Mask by Touch 🆎: two new outputs, `masks` and `bboxes`.** `masks` is one
+  mask per thing you picked, in the order of the chips under the picture, so
+  each thing can go to its own node. `bboxes` is the box round each of those
+  masks, in ComfyUI's own box type. Both are added after `names`; saved
+  workflows keep working.
+- **Mask by Touch 🆎: it finds every thing in one pass.** The first look lights
+  up what is in the picture in under a second on a graphics card, instead
+  of working through a long list of words and spots. Things found this way
+  have no name and are picked as "thing"; type a name under the picture to
+  pick by name. On the processor alone it looks only for the bigger things.
+- **Mask by Touch 🆎: a click in Pick fills a hole in a pick, or a notch in its
+  outline no wider than the brush.** Paint in anything else with Paint.
+  Undo takes a fill back out. The mouse wheel over the node zooms the graph,
+  as over any other node.
+- **Mask by Touch 🆎: a thing comes without pinholes.** Small holes SAM 3
+  leaves in a solid thing are closed, so one click on a house gives the
+  whole house. The look also copes better when the card runs short of
+  memory.
+- **Mask Refine 🆎: four new rows under More: Clear specks, Close gaps, Grow in
+  time and Smooth in time.** Clear specks drops loose dots, Close gaps joins
+  parts that nearly touch, and the two time rows steady a mask over a video.
+  All four are off at 0, so a workflow saved before them runs as it did.
+- **New node: H3 Upscale Latent 🆎 makes a MiniMax H3 clip larger for a second
+  pass.** The second pass adds detail at the bigger size. Wire in the clip's
+  sound and the second pass keeps it as it is. It uses the MiniMax H3 latent
+  upscaler file. The ? page says where to get it.
+- **Save Video 🆎 can save a long clip one piece at a time.** A long clip at
+  a large size does not fit in memory whole. When a loop makes it in pieces,
+  wire Start Loop's is_first and is_last to the new **first_piece** and
+  **last_piece** inputs. Each piece is written as it arrives, the sound is
+  added at the end, and you get one file. With the two inputs left unwired
+  the node saves as before.
+- **Upscale 🆎: Kandinsky SR covers a picture with fewer tiles.** A
+  3456 x 1920 frame takes 8 tiles where it took 15, about half the time. A
+  clip's frames are also held in memory once instead of twice.
+- **Mask by Touch shows what you picked in every browser.** Browsers that
+  block pages from reading pictures (Brave and other privacy browsers) left
+  its face saying "nothing picked" with nothing lit up, although the run
+  made the right mask. It now reads the masks from the files themselves.
+- **Run Timer 🆎: the time shows in Nodes 2.0 with node badges turned
+  off.** With the node source badge set to None, the timer was an empty
+  black box.
+- **Load Image + Pad: see-through parts of a loaded PNG take the fill
+  colour instead of black.** The mask marks them too, and the edge, mirror
+  and pillarbox fills are no longer built from black. A part counts as
+  see-through when it is less than 90% solid. Pictures without such parts
+  come out exactly as before.
+- **Load Audio only reads the file you picked.** A file with an audio name
+  that was really a playlist could make the decoder open other files. It
+  now reads that one file and nothing else.
+- **Fewer crashes on unusual inputs.** Empty batches, grey pictures, a
+  1x1 video, very short songs in the H3 beat finder, a picture and mask
+  batch of different lengths in Image Resize, and odd numbers sent to the
+  pack's media routes now give a result or a plain message instead of an
+  error.
+- **A restored link checks the output it comes from as well as the input
+  it goes to.**
+- **Upscale 🆎 runs SeedVR2 files made for another SeedVR2 node pack.**
+  Files such as `seedvr2_ema_7b_fp16.safetensors` stopped with "no match"
+  and "unsupported diffusion model". They hold the same model as ComfyUI's
+  own SeedVR2 files, less two small prompt pieces, and those pieces are the
+  same in every SeedVR2 file. Upscale now takes them from a ComfyUI SeedVR2
+  file in `models/diffusion_models`. With none there, the error says which
+  file to get.
+
+## 2.32.1 - 2026-12-11
+
+- **LoRA Loader 🆎: clicking a folder's name in the + LoRA list opens it
+  instead of adding every LoRA in it.** A click on the name used to add the
+  whole folder, so a click meant for the small arrow could put dozens of
+  rows in the stack. Now the name opens or folds the folder, like its
+  arrow, and **Add all** on the folder's row is a button that adds its
+  LoRAs. The message after a folder is added says that Ctrl+Z takes the
+  rows out again. To keep the old click, set Settings → 🆎 AusBoss → LoRA
+  Loader → Folder name click to "Add all its LoRAs".
+
+## 2.32.0 - 2026-12-08
+
+- **New node: Upscale 🆎.** One node enlarges a picture or a video with the
+  upscaler you pick: SeedVR2, Kandinsky SR, or an upscale model such as
+  4x-UltraSharp. Open Compare to try several on the same picture. Each one
+  gets a tab, and each tab shows its result on its own, wiped against your
+  picture, or side by side, with a click for full size. The tab you leave
+  picked is what the node puts out. With Compare closed only the picked
+  upscaler runs and nothing extra is saved, so it costs a slow computer
+  nothing more. Kandinsky ImageSR 2.0 runs in the pack itself, at x1, x2 or
+  x4, with no other pack to install. For a video, SeedVR2 with **Video** on
+  works on the frames together, so the detail holds still from frame to
+  frame, and a clip too long for the graphics card or the memory goes in
+  overlapping pieces. SeedVR2 needs ComfyUI 0.28.0 or newer. The ? page says
+  which files to get.
+- **New example: Upscale Video.** Load a video, and it comes out larger and
+  sharper with its sound, through Upscale 🆎 and SeedVR2.
+- **H3 Prompt Writer 🆎 wires end on their dots in Nodes 2.0 again.** On
+  ComfyUI frontend 1.61.10 and newer, a wire on the Nodes 2.0 look ended a
+  row or more below its socket, so a video wire looked like it sat on
+  video_sound. That frontend places wires by each socket's place in the
+  list, so there the node now shows every socket in Nodes 2.0. The classic
+  look, and older frontends, still show only the sockets in use.
+- **Video loaders always output stereo audio.** Mono and silent clips now
+  output two-channel audio, so downstream video and audio nodes that expect
+  stereo no longer fail.
+
+## 2.31.0 - 2026-12-04
+
+- **New node: Video Pieces 🆎.** It plans a long clip as pieces for a video
+  model that makes only a few seconds at a time. A loop makes one piece each
+  time round, and the node tells it where that piece starts and how long it
+  is. Each piece repeats the last frames of the one before, so they join
+  without a jump, and a new piece starts at every cut between shots.
+- **New node: Follow Video Latent 🆎.** It makes a MiniMax H3 video keep the
+  moves and timing of a clip you already have. Use it for a person swap on a
+  dance or any clip where the new person has to hit the same beats.
+- **New node: Video ControlNet 🆎.** It makes a MiniMax H3 video copy the
+  body moves of a clip through the H3 Fun ControlNet, from the pose, the
+  outlines or a guide of your own, with its strength set over the video's
+  time. In a swap it can draw only the person you replace (the biggest, the
+  one on the left or right, or someone you describe), so everyone else stays
+  as they are. It can also check a still for the person you replace, or for a
+  beard, a cap or glasses your picture does not have.
+- **H3 Prompt Writer 🆎 writes a swap from an empty prompt box.** With one
+  person in the clip it names them and describes the new person's clothes
+  from your picture, so a swap needs no typing.
+- **H3 Prompt Writer 🆎 keeps the new person's lips for their own lines.**
+  With the clip's own sound, a voice from someone off screen no longer comes
+  out of the new person's mouth.
+- **H3 Prompt Writer 🆎 takes the look from a style picture in a swap.** It
+  used to tell H3 to keep the clip's look as well.
+- **H3 Prompt Writer 🆎 leaves a photo's passing moment out of the looks
+  line.** Closed eyes, a smile or a head turn read from the picture no longer
+  hold for the whole video.
+- **Video Crop + Rotate + Pad → Clip 🆎 can load a piece of another loader's
+  clip.** Wire its new clip_settings input from the first loader, and it
+  loads that clip with the same trim, crop and size, from the frame you give
+  it. Video Pieces uses it to load each piece.
+- **The video loaders are faster when nothing is turned, cropped or padded.**
+  192 frames of 720p took about 3 seconds and now take about 0.6.
+- **Image Crop + Rotate + Pad 🆎 has a filename output.** It gives the
+  picked file's name without its folder or ending, like Load Image does.
+  Wire it to Save Image's filename and the result keeps the name. It is the
+  last output, so saved workflows keep their links.
+- **Image Crop + Rotate + Pad 🆎 folds away the outputs you don't use.** A
+  new node shows image, mask and stitcher, and a "+ 5 outputs" chip under
+  them brings back the rest, so the node starts 70 px shorter. An output
+  with a wire on it never hides. Workflows saved before open with every
+  output showing.
+- **A node saved with an older version opens at the size it was saved at.**
+  When a node's face gained a row in a later release, a saved node opened
+  taller and could cover what sat under it in the workflow. H3 Prompt Writer
+  🆎 in Person Swap opened 35 px taller and ran into the note below. The
+  node's text box now gives up that space, so the node keeps its saved size.
+  Drag the node taller to get the bigger text box back.
+
 ## 2.30.0 - 2026-11-28
 
 - **H3 Prompt Writer 🆎 has a gear menu.** The gear at the top right of the
@@ -2055,9 +2273,12 @@ All notable changes to ComfyUI-AusBoss are documented here.
   your prompt, so the prompt describes a real backdrop instead of the gray
   fill. The Krea 2 Outpaint and Krea 2 Rotate + Outpaint examples are wired
   this way. The `original` output also shows see-through parts as white
-  instead of black, which fixes the Klein 9B Outpaint prompt as well. A part
-  counts as see-through when it is less than 90% solid. Pictures without
-  such parts come out exactly as before.
+  instead of black, which fixes the Klein 9B Outpaint prompt as well. Load
+  Image + Pad does the same for a picture it loads from a file, with every
+  fill: the see-through parts take the fill color instead of black, the
+  mask marks them, and the edge, edge pixel, mirror and pillarbox fills are
+  no longer built from black. A part counts as see-through when it is less
+  than 90% solid. Pictures without such parts come out exactly as before.
 - **Save Image, Select Frame, Mask Refine and LaMa Inpaint keep their size in
   Nodes 2.0.** They grew to fit the picture they showed and covered the node
   below them, and after a run the picture showed twice. Now it fits inside

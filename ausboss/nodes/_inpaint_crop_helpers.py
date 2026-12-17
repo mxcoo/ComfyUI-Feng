@@ -30,6 +30,7 @@ import numpy as np
 import torch
 import torch.nn.functional as functional
 
+from ._blend_solvers import estimate_foreground, seamless_colors
 from ._execution_helpers import progress_bar, raise_if_interrupted, warn_once
 from ._mask_helpers import blur_mask, grow_shrink_mask, mask_size_mismatch
 
@@ -268,11 +269,6 @@ def _replicate_pad_image(
 # (1px leaves ~45% of the halo, 2px leaves ~75%), and the opposite-sign rim
 # dilation would guard against never showed up above the noise floor.
 
-_PYMATTING_HINT = (
-    "Stitch Inpaint: fix_edge_halo needs the optional 'pymatting' package "
-    "(add the pymatting package); pasting the edge pixels unchanged."
-)
-
 # Notes already printed this process; each prints once, with no cap.
 _warned: set[str] = set()
 _NO_ORIGINAL_NOTE = (
@@ -281,13 +277,33 @@ _NO_ORIGINAL_NOTE = (
 )
 
 
+def seamless_patch(patch: torch.Tensor, region: torch.Tensor, alpha: torch.Tensor) -> torch.Tensor:
+    """``patch`` with its colours solved to meet ``region`` along the paste edge.
+
+    A Poisson blend: inside the paste mask the patch keeps its own detail,
+    while its colour and brightness bend so they match the picture right at
+    the mask's edge, and a seam with a tone step disappears. Only the colours
+    change; any see-through channel is kept. The caller still blends the
+    result with the feathered mask, so pixels outside it stay bit-identical.
+    The solve is the pack's own (``_blend_solvers``) and needs no extra package.
+    """
+    out = patch.clone()
+    for index in range(patch.shape[0]):
+        inside = alpha[min(index, alpha.shape[0] - 1)] > 0
+        if not bool(inside.any()):
+            continue
+        target = region[min(index, region.shape[0] - 1)][..., :3]
+        out[index, ..., :3] = seamless_colors(patch[index, ..., :3].clamp(0.0, 1.0), target.clamp(0.0, 1.0), inside)
+    return out
+
+
 def _foreground_estimator():
-    """pymatting's multi-level foreground estimator, or None when absent."""
-    try:
-        from pymatting import estimate_foreground_ml
-    except Exception:
-        return None
-    return estimate_foreground_ml
+    """The foreground estimate the halo fix runs, on numpy arrays; tests swap it."""
+
+    def estimate(image, matte):
+        return estimate_foreground(torch.as_tensor(image), torch.as_tensor(matte)).numpy()
+
+    return estimate
 
 
 def spread_edge_colors(patch: torch.Tensor, alpha: torch.Tensor) -> torch.Tensor:
@@ -299,9 +315,9 @@ def spread_edge_colors(patch: torch.Tensor, alpha: torch.Tensor) -> torch.Tensor
     or light halo along the seam. Estimating the unmixed color first and
     compositing *that* keeps the seam neutral.
 
-    Returns ``patch`` untouched when pymatting is missing (one warning), when
-    the estimate fails, or when the mask has no semi-transparent pixels to
-    fix. Only the pasted color changes: the caller still weights with the
+    Returns ``patch`` untouched when the estimate fails or when the mask has
+    no semi-transparent pixels to fix. The estimate is the pack's own
+    (``_blend_solvers``) and needs no extra package. Only the pasted color changes: the caller still weights with the
     ungrown mask, so zero-weight pixels stay bit-identical.
 
     The solve runs on the CPU, one frame at a time, and reports progress and
@@ -310,29 +326,21 @@ def spread_edge_colors(patch: torch.Tensor, alpha: torch.Tensor) -> torch.Tensor
     if not bool(((alpha > 0.0) & (alpha < 1.0)).any()):
         return patch
     estimate = _foreground_estimator()
-    if estimate is None:
-        warn_once(_PYMATTING_HINT, _warned)
-        return patch
 
     matte_alpha = alpha
     if matte_alpha.shape[0] == 1 and patch.shape[0] > 1:
         matte_alpha = matte_alpha.expand(patch.shape[0], -1, -1)
 
-    # Cost, measured on a 16-thread desktop CPU with pymatting 1.1.15: about
-    # 90 ms per megapixel of paste window, per frame - 48 ms for the 768x768
-    # window a 1024x1024 frame produces, 106 ms for the 1440x816 window from
-    # 1080p. That is why the toggle ships off: it is meant for finishing a
-    # chosen take, not for a long exploratory batch, where 300 frames of 1080p
-    # is over half a minute of solving. The per-frame cancel check and progress
+    # Cost: about 0.1 s per frame for a 768x1024 paste window on the CPU.
+    # That is why the toggle ships off: it is meant for finishing a chosen
+    # take, not for a long exploratory batch, where 300 frames is half a
+    # minute of solving. The per-frame cancel check and progress
     # update keep such a batch stoppable at the next frame boundary.
     total = patch.shape[0]
     progress = progress_bar(total) if total > 1 else None
     spread = torch.empty_like(patch)
     for index in range(total):
         raise_if_interrupted()
-        # pymatting solves in float32 and casts whatever it is handed, so
-        # feeding float32 drops a float64 temporary of twice the size for a
-        # bit-identical estimate.
         image = patch[index].detach().to(torch.float32).cpu().contiguous().numpy()
         matte = (
             matte_alpha[index].detach().to(torch.float32).clamp(0.0, 1.0).cpu().contiguous().numpy()
@@ -628,6 +636,7 @@ def apply_stitch(
     fix_edge_halo: bool = False,
     color_match: float = 0.0,
     seam: str = SEAM_CLASSIC,
+    seamless: bool = False,
 ) -> torch.Tensor:
     """Blend the inpainted crop back and return the original-size image.
 
@@ -662,6 +671,10 @@ def apply_stitch(
     colour as painted. ``fix_edge_halo`` does not apply. A Crop For Inpaint
     stitcher has no such edge and is stitched the classic way, with a
     one-time console note.
+
+    ``seamless`` (classic only) runs :func:`seamless_patch` last, so the
+    patch's colours meet the picture along the paste edge before the
+    feathered blend; the zero-blend guarantee holds as before.
     """
     if not isinstance(stitcher, dict) or stitcher.get("kind") != STITCHER_KIND:
         raise ValueError(
@@ -784,6 +797,8 @@ def apply_stitch(
         patch = torch.cat([spread_edge_colors(patch[..., :3], alpha), patch[..., 3:]], dim=-1)
     weights = alpha.unsqueeze(-1)
     region = out[:, cy : cy + ch, cx : cx + cw, :]
+    if seamless:
+        patch = seamless_patch(patch, region, alpha)
     # canvas + blend * (inpainted - canvas): identical input reproduces the
     # canvas bitwise; the where-guard pins the zero-blend region regardless
     # of what the sampler returned.
@@ -1982,6 +1997,7 @@ __all__ = [
     "blend_in_weight",
     "seam_plan",
     "seam_ramps",
+    "seamless_patch",
     "build_canvas_stitcher",
     "build_transform_stitcher",
     "paste_on_original",

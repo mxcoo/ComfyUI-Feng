@@ -84,7 +84,7 @@ export function nameAt(picked, names, position, atTheEnd) {
   if (!list.length) return null;
   const place = Math.max(1, Math.round(Number(position) || 1));
   if (place <= list.length) return list[place - 1];
-  return atTheEnd === "start over" ? list[(place - 1) % list.length] : null;
+  return atTheEnd === "循环" ? list[(place - 1) % list.length] : null;
 }
 
 // Picture after a run is queued. With "stop the run", "next" may reach one
@@ -94,13 +94,13 @@ export function nameAt(picked, names, position, atTheEnd) {
 // the end (saved by an older version) steps on from the picture it loaded.
 // "random" jumps to any picked picture (`roll` is 0..1, for tests).
 // With an unknown count, "next" keeps advancing and the backend handles the end.
-export function nextPosition(position, count, afterRun, atTheEnd = "stop the run", roll = Math.random()) {
+export function nextPosition(position, count, afterRun, atTheEnd = "停止运行", roll = Math.random()) {
   const place = Math.max(1, Math.round(Number(position) || 1));
   if (count == null) return afterRun === "next" ? place + 1 : place;
   if (count < 1) return place;
   if (afterRun === "random") return Math.min(count, Math.floor(roll * count) + 1);
   if (afterRun !== "next") return place;
-  if (atTheEnd === "start over") return (place % count) + 1;
+  if (atTheEnd === "循环") return (place % count) + 1;
   return Math.min(place + 1, count + 1);
 }
 
@@ -108,11 +108,11 @@ export function nextPosition(position, count, afterRun, atTheEnd = "stop the run
 // picture is next, in a short form that fits a narrow node.
 export function countLine(picked, names, { run, position, atTheEnd } = {}) {
   const line = summary(picked, names);
-  if (run !== "one per run" || line.count < 1) return { text: line.text, warn: line.total > 0 && line.count === 0 };
+  if (run !== "每次一张" || line.count < 1) return { text: line.text, warn: line.total > 0 && line.count === 0 };
   const place = Math.max(1, Math.round(Number(position) || 1));
   const head = line.count === line.total ? `全部 ${line.total}` : `${line.count} / ${line.total}`;
   if (place <= line.count) return { text: `${head} · 下一张 ${place}`, warn: false };
-  if (atTheEnd === "start over") return { text: `${head} · 下一张 ${((place - 1) % line.count) + 1}`, warn: false };
+  if (atTheEnd === "循环") return { text: `${head} · 下一张 ${((place - 1) % line.count) + 1}`, warn: false };
   return { text: `${head} · 全部完成`, warn: true };
 }
 

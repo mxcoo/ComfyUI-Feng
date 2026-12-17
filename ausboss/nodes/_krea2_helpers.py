@@ -57,6 +57,8 @@ def build_reference_image(
     """
     if image.ndim != 4:
         raise ValueError("Krea 2 参考图需要 BHWC 格式的 IMAGE 批次。")
+    if image.shape[0] == 0:
+        raise ValueError("Krea 2 参考图至少需要一张图像；图像批次为空。")
     height, width = int(image.shape[1]), int(image.shape[2])
     target_width, target_height = reference_size(width, height, max_edge)
     if (target_height, target_width) == (height, width):
@@ -91,6 +93,8 @@ def fill_reference_holes(image: torch.Tensor, mask: torch.Tensor) -> torch.Tenso
     """
     if image.ndim != 4:
         raise ValueError("Krea 2 参考图需要 BHWC 格式的 IMAGE 批次。")
+    if image.shape[0] == 0:
+        raise ValueError("Krea 2 参考图至少需要一张图像；图像批次为空。")
     if not isinstance(mask, torch.Tensor):
         raise ValueError("Krea 2 参考遮罩需要 MASK 张量。")
     batch, height, width, _channels = image.shape
@@ -101,6 +105,8 @@ def fill_reference_holes(image: torch.Tensor, mask: torch.Tensor) -> torch.Tenso
         holes = holes[:, 0]
     if holes.ndim != 3:
         raise ValueError("Krea 2 参考遮罩需要 HW 或 BHW 格式的 MASK。")
+    if holes.shape[0] == 0:
+        raise ValueError("Krea 2 参考至少需要一张遮罩；遮罩批次为空。")
     if tuple(holes.shape[1:]) != (height, width):
         holes = functional.interpolate(
             holes.unsqueeze(1), size=(height, width), mode="bilinear", align_corners=False

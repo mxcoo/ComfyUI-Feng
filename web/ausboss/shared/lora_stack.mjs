@@ -482,7 +482,7 @@ export function toggleTrigger(triggers, word) {
 export function summarizeRows(rows) {
   const on = rows.filter((row) => rowRuns(row) && row.name).length;
   const total = rows.filter((row) => row.name).length;
-  return total === 0 ? "没有 LoRA" : `${on} / ${total} on`;
+  return total === 0 ? "无 LoRA" : `${on} / ${total} on`;
 }
 
 // Master toggle model: "on" when every named row runs, "off" when none
@@ -649,6 +649,16 @@ export function parentFolder(name) {
 export function anyFolderOpen(entries, collapsedFolders) {
   const collapsed = new Set([...collapsedFolders].map(loraPath));
   return entries.some((entry) => entry.kind === "folder" && !collapsed.has(entry.name));
+}
+
+// What a mouse click on a folder's name does in the + LoRA list. It opens or
+// folds the folder, as its arrow does (Alt or Shift: with every folder
+// inside it). Only the folder's Add all button adds the files, so a stray
+// click on a name cannot fill the stack. `nameAdds` is the old way, kept as
+// a setting: the name adds them all.
+export function loraFolderClickAction({ nameAdds = false, altKey = false, shiftKey = false } = {}) {
+  if (nameAdds) return { action: "add" };
+  return { action: "fold", subtree: Boolean(altKey || shiftKey) };
 }
 
 // Append the folder in one step, preserving duplicates, disabled rows and
@@ -1097,13 +1107,13 @@ export function importNeedsSeparateStrengths(entries) {
 
 export function importSummary({ added = 0, skipped = 0, bypassed = 0,
                                 remapped = 0, missing = 0, ambiguous = 0 } = {}) {
-  if (!added && !skipped && !bypassed) return "模型链上没有找到 LoRA 加载器。";
-  const parts = [`已导入 ${added} 个 LoRA`];
-  if (bypassed) parts.push(`bypassed ${bypassed} 个加载器节点${bypassed === 1 ? "" : "s"}`);
-  if (skipped) parts.push(`skipped ${skipped} 个已在栈中，未重复加入`);
-  if (remapped) parts.push(`${remapped} path${remapped === 1 ? "" : "s"} 个路径已重映射到当前安装`);
+  if (!added && !skipped && !bypassed) return "模型链中未找到 LoRA 加载器。";
+  const parts = [`Imported ${added} LoRA${added === 1 ? "" : "s"}`];
+  if (bypassed) parts.push(`bypassed ${bypassed} 个已旁路的加载器节点${bypassed === 1 ? "" : "s"}`);
+  if (skipped) parts.push(`skipped ${skipped} 个已在堆栈中跳过`);
+  if (remapped) parts.push(`${remapped} path${remapped === 1 ? "" : "s"} 个已重映射到此安装`);
   const broken = missing + ambiguous;
-  if (broken) parts.push(`${broken} name${broken === 1 ? "" : "s"} 个名称未能解析 - 检查红色行`);
+  if (broken) parts.push(`${broken} name${broken === 1 ? "" : "s"} 个名称未解析——检查红色行`);
   return `${parts.join("; ")}.`;
 }
 
@@ -1181,9 +1191,9 @@ export function collectDownstreamLoaders(node) {
 // Absorption moves patches and bypasses their old owners. Only a serial path
 // can keep every consumer seeing the same patches, including CLIP consumers.
 export function absorbChainIssue(node, upstream, downstream) {
-  if ([2, 4].includes(node.mode ?? 0)) return "先启用这个 LoRA 加载器，再吸收链。";
+  if ([2, 4].includes(node.mode ?? 0)) return "吸收模型链前请启用此 LoRA 加载器。";
   if (node.inputs?.some(input => input.name === "loras" && input.link != null)) {
-    return "这个栈由已连接的输入提供。吸收前请断开它；没有做任何改动。";
+    return "此堆栈由已连接的输入提供。吸收前请断开连接；未做任何更改。";
   }
   const chain = [...upstream].reverse().concat(node, downstream);
   const active = item => ![2, 4].includes(item.mode ?? 0);
@@ -1206,13 +1216,13 @@ export function absorbChainIssue(node, upstream, downstream) {
   };
   for (let index = 1; index < chain.length; index++) {
     if (!feedsOnly(chain[index - 1], chain[index], "MODEL")) {
-      return "模型链在到达这个栈之前分叉或发生了变化。共享的加载器请单独保留；没有吸收任何节点。";
+      return "模型链在此堆栈之前有分支或变化。保持共享加载器独立；未吸收任何内容。";
     }
   }
   const sources = [...upstream, ...downstream].filter(active);
   if (sources.some(source => source.outputs?.some(output =>
     !["MODEL", "CLIP"].includes(String(output.type).toUpperCase()) && output.links?.length))) {
-    return "某个源加载器还有别的已连接输出，比如触发词。旁路它会切断那条连接；没有吸收任何节点。";
+    return "源加载器有其他已连接的输出，如触发词。旁路它会断开连接；未吸收任何内容。";
   }
   const movesClip = sources.some(source => slotOf(source, "inputs", "CLIP")?.link != null &&
     loaderLoraEntries({type: source.type, widgets: source.widgets})?.some(row => row.enabled && row.strength_clip !== 0));
@@ -1220,7 +1230,7 @@ export function absorbChainIssue(node, upstream, downstream) {
     const clipChain = chain.filter(item => slotOf(item, "outputs", "CLIP"));
     if (slotOf(node, "inputs", "CLIP")?.link == null || clipChain.some((item, index) =>
       index > 0 && !feedsOnly(clipChain[index - 1], item, "CLIP"))) {
-      return "CLIP 必须和 MODEL 走同一条串行加载器链，才能保住它的 patch。没有吸收任何节点。";
+      return "CLIP 必须与 MODEL 遵循相同的串行加载器链，以保留其补丁。未吸收任何内容。";
     }
   }
   return null;

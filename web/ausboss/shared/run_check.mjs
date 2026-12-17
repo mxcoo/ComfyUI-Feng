@@ -20,12 +20,12 @@ const emptyWidget = (inputs, name) => !linked(inputs?.[name]) && blank(inputs?.[
 
 const picture = (name) => (inputs) => (emptyWidget(inputs, name) ? { input: name, kind: "picture" } : null);
 const video = (name) => (inputs) => (emptyWidget(inputs, name) ? { input: name, kind: "video" } : null);
-const sound = (name) => (inputs) => (emptyWidget(inputs, name) ? { input: name, kind: "sound file" } : null);
+const sound = (name) => (inputs) => (emptyWidget(inputs, name) ? { input: name, kind: "音频文件" } : null);
 
 function videoSource(inputs) {
   const mode = inputs?.source_mode;
   if (linked(mode)) return null;
-  return mode === "local path" ? video("local_path")(inputs) : video("video")(inputs);
+  return mode === "本地路径" ? video("local_path")(inputs) : video("video")(inputs);
 }
 
 // The loaders a run needs a picked file for, by class type. Each rule gets
@@ -43,7 +43,8 @@ export const SOURCE_LOADERS = Object.freeze({
   AUSBOSS_NODES_LoadAudio: sound("audio"),
   AUSBOSS_NODES_LoadVideo: video("video"),
   AUSBOSS_NODES_VideoCropRotatePad: videoSource,
-  AUSBOSS_NODES_VideoCropRotatePadClip: videoSource,
+  // A wired clip_settings brings another loader's clip with it, so the file may stay blank.
+  AUSBOSS_NODES_VideoCropRotatePadClip: (inputs) => (linked(inputs?.clip_settings) ? null : videoSource(inputs)),
 });
 
 // The same rule on a live graph node, from its widgets: whether the full
@@ -113,8 +114,8 @@ export function emptySourceMessage(found) {
   if (!first) return "";
   const more = found.length - 1;
   const tail = more > 0 ? ` (and ${more} 个节点${more === 1 ? "" : "s"})` : "";
-  const noun = first.kind === "video" || first.kind === "sound file" ? first.kind : "picture";
-  return `先加载${noun}：${first.title}${tail}`;
+  const noun = first.kind === "video" || first.kind === "音频文件" ? first.kind : "picture";
+  return `Load a ${noun} first: ${first.title}${tail}`;
 }
 
 // "Save Image: exact_name may not ..." names the input it is about, after
@@ -175,18 +176,18 @@ const KNOWN_RUN_ERRORS = Object.freeze([
     // guides that hold sound alone, which is how a clip keeps its sound.
     matches: ({ type, message, traceback }) =>
       type === "KeyError" && message.includes("'latent'") && traceback.includes("muse_minimax_hybrid_patch"),
-    summary: "另一个节点包中断了这次运行",
+    summary: "另一个节点包阻止了本次运行",
     detail:
-      "这个错误来自 Muse MiniMax Director 包，不是这个工作流的问题。请在 "
-      + "Manager 里把它关掉，重启 ComfyUI 后再运行。",
+      "此错误来自 Muse MiniMax Director 包，而非当前工作流。在 "
+      + "Manager 中关闭该包，重启 ComfyUI 后再运行。",
   },
   {
     // The w6a8 H3 files load from ComfyUI 0.38.0 on; older versions stop in
     // the model loader on the name of the format.
     matches: ({ message }) => message.includes("w6a8_int8"),
-    summary: "这个模型需要更新版本的 ComfyUI",
+    summary: "此模型需要更新的 ComfyUI",
     detail:
-      "你的 ComfyUI 版本太旧，读不了这个模型文件。把 ComfyUI 更新到 0.38 或更新版本后再运行。",
+      "你的 ComfyUI 太旧，无法读取此模型文件。将 ComfyUI 更新到 0.38 或更高版本后再运行。",
   },
 ]);
 

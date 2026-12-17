@@ -12,6 +12,7 @@ import { brushAdjusts, brushFlips, brushKey, brushWords, toolKey } from "./brush
 import { keepKeyInField } from "./canvas_passthrough.mjs";
 import { makeScrubInput } from "./scrub_input.mjs";
 import { makeSlideSwitch } from "./slide_switch.mjs";
+import { diffOverlay } from "./compare.mjs";
 import { extendStroke } from "./touch_math.mjs";
 import {
   CHECKER,
@@ -53,6 +54,9 @@ const SOFT_PROPERTY = "ausboss_compare_soft";
 const TOP_PROPERTY = "ausboss_compare_top";
 const LAYERS_PROPERTY = "ausboss_compare_layers";
 const NAME_PROPERTY = "ausboss_compare_name";
+const DIFF_PROPERTY = "ausboss_compare_erase_diff";
+// The Diff overlay is worked out at most this big on its longest side.
+const DIFF_SIDE = 2048;
 // A floppy disk, drawn here: the corner cut off, the label, the shutter.
 const SAVE_ICON = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">'
   + '<path d="M2.5 2.5h8.4l2.6 2.6v8.4h-11z"/><path d="M5.2 2.7v3.3h4.6V2.7"/><path d="M4.9 13.3V9.6h6.2v3.7"/></svg>';
@@ -195,6 +199,24 @@ function setProperty(er, name, value) {
   er.node.properties[name] = value;
 }
 
+// Where A and B differ, as a teal layer at the picture's shape. Worked out
+// once per pair of pictures, the first time Diff is on.
+function diffLayer(er) {
+  if (er.diffFor === er.picturesVersion) return er.diff;
+  const scale = Math.min(1, DIFF_SIDE / Math.max(er.width, er.height));
+  const width = Math.max(1, Math.round(er.width * scale));
+  const height = Math.max(1, Math.round(er.height * scale));
+  const read = (image) => {
+    const ctx = sized(er.diffRead, width, height);
+    ctx.drawImage(image, 0, 0, width, height);
+    return ctx.getImageData(0, 0, width, height).data;
+  };
+  const pixels = diffOverlay(read(er.imageA), read(er.imageB));
+  sized(er.diff, width, height).putImageData(new ImageData(pixels, width, height), 0, 0);
+  er.diffFor = er.picturesVersion;
+  return er.diff;
+}
+
 // The mask from every kept stroke, drawn afresh.
 function rebuildMask(er) {
   const scale = er.maskScale = previewScale(er.width, er.height);
@@ -304,6 +326,18 @@ function draw(er) {
   ctx.drawImage(under, fit.left, fit.top, width, height);
   ctx.drawImage(er.cut, fit.left, fit.top);
 
+  // Diff on: what still differs from the picture on top, lit in teal. Paint
+  // over a spot and its glow goes, since you have taken the other picture
+  // there; paint it back and the glow returns.
+  if (er.node.properties?.[DIFF_PROPERTY] === true) {
+    const glow = sized(er.glow, width, height);
+    glow.globalCompositeOperation = "copy";
+    glow.drawImage(diffLayer(er), 0, 0, width, height);
+    glow.globalCompositeOperation = "destination-out";
+    glow.drawImage(mask, 0, 0, width, height);
+    ctx.drawImage(er.glow, fit.left, fit.top);
+  }
+
   // The brush around the pointer: its shape as a tint (the solid middle and
   // the soft edge), and a ring at its full size. While a stroke is drawn
   // only the ring stays, so the paint is not hidden.
@@ -394,11 +428,12 @@ function syncTools(er) {
   const top = topOf(er);
   const other = top === "A" ? "B" : "A";
   er.kindSwitch.set(er.back !== Boolean(er.flipKey) ? "restore" : "erase");
-  er.kindSwitch.describe("erase", { title: `画笔擦掉 ${top} ，让 ${other} 透出来。按住 Ctrl 或用右键则改为补回来。` });
-  er.kindSwitch.describe("restore", { title: `画笔把 ${top} 补回来。按住 Ctrl 或用右键则改为擦掉。` });
+  er.kindSwitch.describe("erase", { title: `画笔擦除 ${top}，露出 ${other}。按住 Ctrl 或鼠标右键则涂抹回来。` });
+  er.kindSwitch.describe("restore", { title: `画笔涂回 ${top}。按住 Ctrl 或鼠标右键则改为擦除。` });
   er.topSwitch.set(top);
   const layers = er.node.properties?.[LAYERS_PROPERTY] === true;
   er.layersSwitch.set(layers ? "on" : "off");
+  er.diffSwitch.set(er.node.properties?.[DIFF_PROPERTY] === true ? "on" : "off");
   const aligned = Boolean(er.refs?.aligned);
   er.alignButton.disabled = !ready || er.aligning;
   er.alignButton.textContent = er.aligning ? "Aligning" : "Align";
@@ -406,8 +441,8 @@ function syncTools(er) {
   er.alignButton.title = !ready
     ? "请先运行工作流：对齐需要两张图。"
     : aligned
-      ? "B 已与 A 对齐。点击可还原 B 原样。"
-      : "对齐：模型把画面挪动或缩放了少许时，把 B 对到 A 上。再点一次可撤销。";
+      ? "B 已与 A 对齐。点击可恢复成原始 B。"
+      : "对齐：当模型移动或缩放了图片少许时，将 B 与 A 对齐。再次点击以撤销。";
   er.undoButton.disabled = !er.history.length && !er.strokes.length;
   er.clearButton.disabled = !er.strokes.length;
   er.saveButton.disabled = !ready || er.saving;
@@ -415,7 +450,7 @@ function syncTools(er) {
   er.copyButton.disabled = !ready || er.copying;
   er.copyLabel.textContent = er.copying ? "Copying" : "Copy";
   er.copyButton.title = ready
-    ? "把这张混合图按原尺寸复制到剪贴板，可粘到编辑器或聊天窗口。不保存文件。"
+    ? "将此混合图按全尺寸复制到剪贴板，可粘贴到编辑器或聊天中。不会保存文件。"
     : "请先运行工作流：复制需要两张图。";
   // The name: typed here, or shown as the run got it from the input.
   const wired = nameIsWired(er);
@@ -423,13 +458,13 @@ function syncTools(er) {
   er.nameInput.disabled = wired;
   if (wired) er.nameInput.value = er.refs?.name || "";
   else if (document.activeElement !== er.nameInput) er.nameInput.value = typed;
-  er.nameInput.placeholder = wired ? "取自文件名输入" : "compare";
+  er.nameInput.placeholder = wired ? "来自文件名输入" : "compare";
   const hint = nameHint(wired ? er.refs?.name : typed, layers);
   er.nameInput.title = wired
-    ? `文件名输入决定文件名： ${hint}。它们会存到 ComfyUI 的 output 文件夹。`
-    : `保存的文件叫什么名字。Save 会写出 ${hint} 到 ComfyUI 的 output 文件夹，编号依次递增。可用字母、数字、空格、点、短横线和下划线。`;
+    ? `文件名输入命名文件：${hint}。文件保存到 ComfyUI 的输出文件夹。`
+    : `保存的文件叫什么名字。保存将 ${hint} 写入 ComfyUI 的输出文件夹，数字会自动递增。允许字母、数字、空格、点、短横线和下划线。`;
   er.saveButton.title = ready
-    ? `把这幅混合图存到 ComfyUI 的 output 文件夹，文件名为 ${hint}。不会重新运行任何东西。`
+    ? `将此混合图以 ${hint} 为名保存到 ComfyUI 输出文件夹。不会重新运行。`
     : "请先运行工作流：保存需要两张图。";
 }
 
@@ -459,7 +494,7 @@ function finishStroke(er, event, cancelled) {
       change(er, [...er.strokes, made]);
       drawStroke(er.mask.getContext("2d"), made, er.maskScale);
     } else if (made) {
-      showToast({ severity: "warn", detail: "这幅混合图已经涂到上限。先保存，或按 Clear 重新开始。" });
+      showToast({ severity: "warn", detail: "此混合图已达最大容量。保存它，或按清除重新开始。" });
     }
   }
   schedule(er);
@@ -648,7 +683,7 @@ async function save(er) {
     if (!response.ok) {
       // No words from the route: this ComfyUI started before the update.
       const missing = (response.status === 404 || response.status === 405) && !answer?.error;
-      throw new Error(missing ? "重启一次 ComfyUI 再保存：AusBoss 的更新只加载了一半。" : (answer?.error || `服务器返回 ${response.status}.`));
+      throw new Error(missing ? "请重启一次 ComfyUI 再保存：AusBoss 更新仅加载了一半。" : (answer?.error || `服务器返回 ${response.status}.`));
     }
     showToast({ severity: "success", summary: "图像对比", detail: savedMessage(answer?.files) });
     er.onSaved?.(answer?.files ?? []);
@@ -686,7 +721,7 @@ async function align(er) {
     if (!response.ok) {
       // No words from the route: this ComfyUI started before the update.
       const missing = (response.status === 404 || response.status === 405) && !answer?.error;
-      throw new Error(missing ? "重启一次 ComfyUI 再对齐：AusBoss 的更新只加载了一半。" : (answer?.error || `服务器返回 ${response.status}.`));
+      throw new Error(missing ? "请重启一次 ComfyUI 再对齐：AusBoss 更新仅加载了一半。" : (answer?.error || `服务器返回 ${response.status}.`));
     }
     if (answer?.aligned && answer.b?.filename && typeof answer.pair === "string") {
       showToast({ severity: "success", summary: "图像对比", detail: answer.message, life: 4000 });
@@ -721,7 +756,7 @@ function mixBlob(er) {
   ctx.drawImage(under, 0, 0, width, height);
   ctx.drawImage(cut, 0, 0);
   return new Promise((resolve, reject) => {
-    out.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("浏览器没能生成这张图。"))), "image/png");
+    out.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("浏览器无法生成此图片。"))), "image/png");
   });
 }
 
@@ -733,7 +768,7 @@ function copy(er) {
     showToast({
       severity: "warn",
       summary: "图像对比",
-      detail: "只有用 localhost 或 https 打开 ComfyUI 时，浏览器才允许网页复制图片。保存功能在任何方式下都能用。",
+      detail: "此浏览器仅允许在 ComfyUI 以 localhost 或 https 打开时复制图片。从任何位置都可保存。",
       life: 8000,
     });
     return;
@@ -750,13 +785,13 @@ function copy(er) {
     write = picture.then((blob) => navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]));
   }
   write.then(
-    () => showToast({ severity: "success", summary: "图像对比", detail: "混合图已在剪贴板里，可粘到编辑器或聊天窗口。", life: 3000 }),
+    () => showToast({ severity: "success", summary: "图像对比", detail: "混合图已在剪贴板。可粘贴到编辑器或聊天中。", life: 3000 }),
     (error) => showToast({
       severity: "error",
       summary: "图像对比",
       detail: error?.name === "NotAllowedError"
-        ? "浏览器不允许这个页面复制图片。保存功能在任何方式下都能用。"
-        : `复制混合图失败： ${error?.message ?? error}`,
+        ? "浏览器不允许此页面复制图片。从任何位置都可保存。"
+        : `无法复制混合图：${error?.message ?? error}`,
       life: 8000,
     }),
   ).finally(() => {
@@ -777,6 +812,10 @@ export function makeEraser({ node, root, stage, imageA, imageB, signal, onSaved,
     live: document.createElement("canvas"),
     cut: document.createElement("canvas"),
     dab: document.createElement("canvas"),
+    diff: document.createElement("canvas"),
+    diffRead: document.createElement("canvas"),
+    glow: document.createElement("canvas"),
+    diffFor: -1,
     dabKey: "",
     maskScale: 1,
     refs: null, picturesVersion: 0, width: 0, height: 0, fit: null,
@@ -813,14 +852,14 @@ export function makeEraser({ node, root, stage, imageA, imageB, signal, onSaved,
   er.bar = document.createElement("div");
   er.bar.className = "ausboss-compare-erasebar";
   er.kindSwitch = makeSlideSwitch({
-    label: "画笔的作用",
-    options: [{ value: "erase", label: "擦除" }, { value: "restore", label: "还原" }],
+    label: "画笔功能",
+    options: [{ value: "erase", label: "Erase" }, { value: "restore", label: "Restore" }],
     value: "erase",
     signal,
     onChange: (value) => { er.back = value === "restore"; syncTools(er); schedule(er); },
   });
-  const SIZE_HELP = "画笔宽度，按画面像素计。在这里或数字上拖动即可调整。也可用 [ 和 ] 键，或按住 Alt 在画面上按右键左右拖动。";
-  const SOFT_HELP = "画笔边缘的柔度：0 是硬边，100 从中点一路渐隐。在这里或数字上拖动即可调整。也可用 Shift + [ 和 ]，或按住 Alt 在画面上按右键上拖（更柔）下拖（更硬）。";
+  const SIZE_HELP = "画笔宽度，按图片像素计。拖动此处或数字以调整。也可使用 [ 和 ] 键，或在图片上按住 Alt 与鼠标左键左右拖动。";
+  const SOFT_HELP = "画笔边缘柔化度：0 为硬边，100 从中心完全淡出。拖动此处或数字以调整。也可使用 Shift + [ 和 ]，或在图片上按住 Alt 与鼠标左键向上拖动（更柔）或向下（更硬）。";
   er.sizeBox = makeScrubInput({
     value: brushSize(er),
     min: ERASE_SIZE[0],
@@ -864,10 +903,10 @@ export function makeEraser({ node, root, stage, imageA, imageB, signal, onSaved,
   er.swatch.setAttribute("role", "img");
   sizeField.prepend(er.swatch);
   const softField = scrubField("Soft", er.softBox, SOFT_HELP);
-  const TOP_HELP = "从哪张图开始看。画笔把另一张透出来。切换会保留你涂的部分。";
+  const TOP_HELP = "从哪张图开始。画笔会透出另一张图。交换会保留你的涂抹。";
   er.topSwitch = makeSlideSwitch({
-    label: "上层图片",
-    options: [{ value: "A", label: "A", title: "A 在上层；画笔透出 B。" }, { value: "B", label: "B", title: "B 在上层；画笔透出 A。" }],
+    label: "上方图片",
+    options: [{ value: "A", label: "A", title: "A 在上方；画笔显示 B。" }, { value: "B", label: "B", title: "B 在上方；画笔显示 A。" }],
     value: topOf(er),
     signal,
     onChange: (value) => {
@@ -878,11 +917,26 @@ export function makeEraser({ node, root, stage, imageA, imageB, signal, onSaved,
       schedule(er);
     },
   });
-  const topField = labelled("上层", TOP_HELP, er.topSwitch.root).wrap;
+  const topField = labelled("上方", TOP_HELP, er.topSwitch.root).wrap;
+  const DIFF_HELP = "开：两张图之间仍有差异的地方会发出青色光。在发光处涂抹即取另一张图该位置，光消失。保存时永不包含发光效果。";
+  er.diffSwitch = makeSlideSwitch({
+    label: "显示差异",
+    offLeft: true,
+    options: [{ value: "off", label: "off", title: DIFF_HELP }, { value: "on", label: "on", title: DIFF_HELP }],
+    value: "off",
+    signal,
+    onChange: (value) => {
+      setProperty(er, DIFF_PROPERTY, value === "on");
+      notifyAusbossChange();
+      syncTools(er);
+      schedule(er);
+    },
+  });
+  const diffField = labelled("Diff", DIFF_HELP, er.diffSwitch.root).wrap;
   // Align, Undo and Clear stay together at the right end, also on a second line.
   const steps = document.createElement("div");
   steps.className = "ausboss-compare-steps";
-  er.undoButton = click(compactAction("Undo", "撤销最后一笔，或撤销一次 Clear。"), () => {
+  er.undoButton = click(compactAction("Undo", "撤销上一笔涂抹或清除操作。"), () => {
     if (!er.history.length && !er.strokes.length) return;
     // Paint that came with the workflow has no steps of its own to go back
     // through: its last stroke is taken off.
@@ -892,7 +946,7 @@ export function makeEraser({ node, root, stage, imageA, imageB, signal, onSaved,
     syncTools(er);
     schedule(er);
   });
-  er.clearButton = click(compactAction("Clear", "清掉所有涂抹。撤销可以恢复。"), () => {
+  er.clearButton = click(compactAction("Clear", "擦除所有涂抹。撤销可恢复。"), () => {
     if (!er.strokes.length) return;
     change(er, []);
     rebuildMask(er);
@@ -900,7 +954,7 @@ export function makeEraser({ node, root, stage, imageA, imageB, signal, onSaved,
   });
   er.alignButton = click(compactAction("Align", ""), () => align(er));
   steps.append(er.alignButton, er.undoButton, er.clearButton);
-  er.bar.append(er.kindSwitch.root, sizeField, softField, topField, steps);
+  er.bar.append(er.kindSwitch.root, sizeField, softField, topField, diffField, steps);
 
   // The save row under the picture: the name, the layers choice, and Save
   // at the right end, where the eye ends up.
@@ -926,11 +980,11 @@ export function makeEraser({ node, root, stage, imageA, imageB, signal, onSaved,
   }, { signal });
   er.nameInput.addEventListener("change", () => { notifyAusbossChange(); syncTools(er); }, { signal });
   nameField.wrap.append(er.nameInput);
-  const LAYERS_HELP = "开：Save 还会写一个 PSD，两张图各为一层，你的涂抹作为上层的图层蒙版，遮罩另存为单独的 PNG，供 Photoshop 或 GIMP 使用。关：只写 PNG。";
+  const LAYERS_HELP = "开：保存时额外写入一个 PSD，包含两张图作为图层，你的涂抹作为上层的图层蒙版，可用于 Photoshop 或 GIMP，并将蒙版单独存为 PNG。关：仅保存 PNG。";
   er.layersSwitch = makeSlideSwitch({
     label: "同时保存带图层的 PSD",
     offLeft: true,
-    options: [{ value: "off", label: "关", title: LAYERS_HELP }, { value: "on", label: "开", title: LAYERS_HELP }],
+    options: [{ value: "off", label: "off", title: LAYERS_HELP }, { value: "on", label: "on", title: LAYERS_HELP }],
     value: "off",
     signal,
     onChange: (value) => {
@@ -945,7 +999,7 @@ export function makeEraser({ node, root, stage, imageA, imageB, signal, onSaved,
   er.saveButton.className = "ausboss-compare-savebtn";
   er.saveButton.innerHTML = SAVE_ICON;
   er.saveLabel = document.createElement("span");
-  er.saveLabel.textContent = "保存";
+  er.saveLabel.textContent = "Save";
   er.saveButton.append(er.saveLabel);
   click(er.saveButton, () => save(er));
   er.copyButton = document.createElement("button");
@@ -953,7 +1007,7 @@ export function makeEraser({ node, root, stage, imageA, imageB, signal, onSaved,
   er.copyButton.className = "ausboss-compare-copybtn";
   er.copyButton.innerHTML = COPY_ICON;
   er.copyLabel = document.createElement("span");
-  er.copyLabel.textContent = "复制";
+  er.copyLabel.textContent = "Copy";
   er.copyButton.append(er.copyLabel);
   click(er.copyButton, () => copy(er));
   // The PSD choice, Copy and Save keep together at the right end.
