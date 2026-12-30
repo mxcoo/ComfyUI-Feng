@@ -7,7 +7,7 @@
 // Product and model names (H3, Pika, Qwen, FlashVSR, LoRA, VRAM, SAM 3) and
 // file names, codec names and algorithm names stay as they are.
 
-export const ZH = {
+export const TABLE = {
   // ---- card rows and group headers
   "Lens": "镜头视角", "Crop margin": "裁剪边距", "360 width": "360 宽度",
   "How wide the photo is, in degrees across. Wire Get FoV from MoGe here.": "照片横向有多宽，单位为度。把 MoGe 的“获取视角”接到这里。",
@@ -16,22 +16,26 @@ export const ZH = {
   "Lock": "锁定", "Tolerance": "容差", "Feather": "羽化", "Remove tint": "去除偏色", "Strength": "强度",
   "Method": "方法", "Reference": "参考", "Invert mask": "反转遮罩", "Megapixels": "百万像素",
   "More": "更多", "MORE": "更多", "Tile size": "分块大小", "Overlap": "重叠", "Redraw limit": "重绘上限",
-  "Keep colors": "保持颜色", "Tone match": "色调匹配", "Fix edge halo": "修复边缘光晕", "Follow changes": "跟随变化",
+  "Keep colors": "保持颜色", "Tone match": "色调匹配", "Motion smear": "运动模糊", "Crop size": "裁剪尺寸", "Room": "留白", "Outline": "外沿", "Fix edge halo": "修复边缘光晕", "Follow changes": "跟随变化", "Seamless": "无缝", "Empty mask": "空遮罩时", "paste all": "全部贴回", "keep picture": "保留原图",
   "Context": "上下文", "Stay in picture": "不出画面", "Blend": "混合", "Grow": "扩大", "Blur": "模糊",
+  "from the wire": "来自连线",
+  "The model got a small picture, which often comes back jagged or blurry. Open this and set Target to 1 MP or more.": "模型拿到的图像很小，结果常会出现锯齿或模糊。展开此处，把目标设为 1 MP 或更高。",
   "Target size, extend": "目标尺寸与外扩", "Extra context": "额外上下文", "Target width": "目标宽度", "Target height": "目标高度",
   "Rescale": "重新缩放", "Extend left": "向左外扩", "Extend right": "向右外扩", "Extend up": "向上外扩", "Extend down": "向下外扩",
-  "Expand": "扩张", "Fill holes": "填补孔洞", "Max hole size": "最大孔洞", "Smooth": "平滑", "Black point": "黑场", "White point": "白场",
+  "Expand": "扩张", "Fill holes": "填补孔洞", "Max hole size": "最大孔洞", "Clear specks": "去除杂点", "Close gaps": "闭合缝隙", "Grow in time": "跨帧扩张", "Smooth in time": "跨帧平滑", "Smooth": "平滑", "Black point": "黑场", "White point": "白场",
   "Detail range": "细节范围", "Fix threshold": "修正阈值",
+  "Upscaler": "放大器", "Creativity": "创造力", "Colour fix": "颜色校正", "Video": "视频",
+  "Short edge": "短边",
   "From": "来源", "Folder": "文件夹", "Subfolders": "子文件夹", "Order": "排序", "Run": "运行", "Picture": "图片",
   "After a run": "运行之后", "At the end": "到末尾时", "Soften": "柔化", "Fine edges": "精细边缘", "Fill small holes": "填补小孔",
-  "Invert": "反转", "If nothing": "没选中时", "New picture": "换新图时", "Free VRAM": "释放显存", "Canvas": "画布",
+  "Invert": "反转", "If nothing": "没选中时", "New picture": "换新图时", "Free VRAM": "释放显存", "Zoom in": "放大查找", "Canvas": "画布",
   "Find": "查找", "If several": "有多个时", "Sureness": "把握度", "FPS": "帧率", "Scene cut": "场景切换", "Batch": "批量",
   "Model": "模型", "Mode": "模式", "Anchor": "对齐位置", "Pad fill": "扩边填充", "Pad color": "扩边颜色", "Color": "颜色",
-  "Empty fill": "空白填充", "Max zoom": "最大缩放", "Every nth": "每隔几帧", "Offset": "偏移", "Split after": "在此之后拆分",
+  "Empty fill": "空白填充", "Max zoom": "最大缩放", "Every nth": "每隔几帧", "Offset": "偏移", "Split after": "在此之后拆分", "Piece": "每块帧数", "Shared": "共用帧", "At a cut": "遇到剪切", "new piece": "新的一块", "carry on": "照常继续",
   "Mismatch": "尺寸不一致", "Value": "数值", "Split at": "拆分方式", "Numbering": "编号", "Limit": "数量上限",
   "Length": "长度", "Camera": "镜头", "Look": "风格", "Song starts at": "歌曲起点", "Moments on the beat": "时刻对齐节拍",
   "Language": "语言", "Clip's own sound": "素材自带声音", "Tidy up my lines": "整理我的台词", "Sound": "声音", "Music": "音乐", "Frame": "帧",
-  "KV cache": "KV 缓存", "VLM reference": "VLM 参考", "Source": "素材", "Width": "宽度", "Height": "高度",
+  "KV cache": "KV 缓存", "VLM reference": "VLM 参考", "Reference size": "参考尺寸", "small": "小", "full": "完整", "Source": "素材", "Width": "宽度", "Height": "高度",
   "Longest side": "最长边", "Ratio": "比例", "Keep": "保留", "Round to": "取整到", "Enlarge": "放大小图",
   "Backdrop": "背景虚化", "Exact padding": "精确扩边", "Left": "左", "Top": "上", "Right": "右", "Bottom": "下",
   "Prefix": "文件名前缀", "Format": "格式", "FPS · CRF": "帧率 · CRF", "Ping-pong": "往返播放", "Embed workflow": "嵌入工作流", "Embed": "嵌入",
@@ -61,7 +65,7 @@ export const ZH = {
   "shaky": "抖动", "push in": "推近", "pull back": "拉远", "orbit": "环绕", "walking pov": "步行视角", "anime": "动漫", "comic book": "漫画",
   "pencil sketch": "铅笔素描", "watercolor": "水彩", "split sheet at gaps": "按空隙拆分拼图", "cut a piece": "裁出一块", "Move right": "右移", "Move down": "下移", "Position": "位置", "Pad": "扩边", "Crop": "裁剪",
   "Resize": "缩放", "Center": "居中", "Soft": "柔和", "Simple": "简易", "Full prompt": "完整提示词", "Text": "文字", "Fixed": "固定",
-  "LTX (8n+1)": "LTX (8n+1)", "Wan (4n+1)": "Wan (4n+1)", "Every group": "每个分组", "Numbered groups": "编号分组",
+  "LTX (8n+1)": "LTX (8n+1)", "Wan (4n+1)": "Wan (4n+1)", "H3 (17n+5)": "H3 (17n+5)", "Every group": "每个分组", "Numbered groups": "编号分组",
   "Titles matching…": "按标题匹配…", "No groups": "没有分组", "All": "全部", "Background": "背景", "Subject": "主体",
   // ---- buttons, bars, captions
   "Add": "添加", "Browse": "浏览", "Clear": "清除", "Done": "完成", "Erase": "擦除", "Paint": "绘制", "Pick": "选取", "Load": "加载",
@@ -100,7 +104,7 @@ export const ZH = {
   "Upload a video into ComfyUI's input folder": "把视频上传到 ComfyUI 的 input 文件夹",
   "Upload a sound file into ComfyUI's input folder": "把声音文件上传到 ComfyUI 的 input 文件夹",
   // ---- tooltips written in the pack's own code
-  "Add a LoRA": "添加 LoRA", "Pick one LoRA, or click a folder name to add all its LoRAs.": "选一个 LoRA，或点文件夹名把里面的 LoRA 全部加入。",
+  "Add a LoRA": "添加 LoRA", "Pick one LoRA, or use a folder's Add all to add all its LoRAs.": "选一个 LoRA，或点文件夹那一行的「全部添加」，把里面的 LoRA 全部加入。",
   "Re-check LoRA files: refresh the list and reconnect rows whose files moved or came back": "重新检查 LoRA 文件：刷新列表，并重新连接文件被移动或重新出现的行",
   "LoRA templates: save this stack, or apply a saved one": "LoRA 模板：保存当前这组，或套用已保存的",
   "Toggle every LoRA: mixed saves your setup and turns all on; on turns all off; off brings your saved setup back": "切换所有 LoRA：混合时保存当前设置并全部开启；全开时全部关闭；全关时恢复你保存的设置",
@@ -151,7 +155,19 @@ export const ZH = {
   "How long the sound is. Clear it, or type 0, to run to the end of the file.": "声音有多长。清空或输入 0 表示播到文件末尾。",
   "Clean up": "清理", "For a voice recording. On cuts the quiet bits at the start and end, takes out hum and hiss, and evens out the volume. Off hands on the sound as it is.": "用于人声录音。开启后会剪掉开头和结尾的安静部分，去掉嗡嗡声和嘶嘶声，并让音量保持均匀。关闭则按原样输出声音。",
   "Where the sound starts in the file, of 0:00.": "声音在文件中的起点，从 0:00 起算。", "Where the sound stops in the file. Typing it changes the Duration.": "声音在文件中的终点。输入它会改变时长。",
-  "Keep a frame count the video model takes: LTX wants 8n+1 (49, 97, 121), Wan 4n+1. The Duration steps to those counts. Any keeps every frame.": "保留视频模型能接受的帧数：LTX 需要 8n+1（49、97、121），Wan 需要 4n+1。时长会按这些帧数步进。选「任意」则保留每一帧。",
+  "Keep a frame count the video model takes: LTX wants 8n+1 (49, 97, 121), Wan 4n+1, MiniMax H3 17n+5 (124, 226). The Duration steps to those counts. Any keeps every frame.": "保留视频模型能接受的帧数：LTX 需要 8n+1（49、97、121），Wan 需要 4n+1，MiniMax H3 需要 17n+5（124、226）。时长会按这些帧数步进。选“任意”则保留每一帧。",
+  "Frame rate": "帧率",
+  "Quality": "质量",
+  "lossless": "无损",
+  "Load the clip at this many frames per second, whatever rate the file has. It still plays at real speed. Empty keeps the file's own rate.": "不管文件本身是什么帧率，都按这个每秒帧数加载片段，播放速度不变。留空则保持文件自己的帧率。",
+  "Higher looks better and makes a bigger file. 90 is hard to tell from the original.": "数值越高画质越好，文件也越大。90 几乎看不出和原图的区别。",
+  "smaller": "更小",
+  "Usually a much smaller file that looks the same at a high Quality. Preserves alpha; opens almost everywhere.": "文件通常小得多，质量调高时看起来一样。保留透明通道，几乎到处都能打开。",
+  "Quality comes from a connected input. Disconnect it to set it here.": "质量由连接的输入提供。断开连接后可在此设置。",
+  "Usually the smallest file for photos at the same look. Preserves alpha; opens in current browsers. Needs Pillow 11.3 or newer.": "同样的观感下，照片的文件通常最小。保留透明通道，新版浏览器都能打开。需要 Pillow 11.3 或更新版本。",
+  "Lossless and most compatible. Preserves alpha and can embed the workflow for drag-back into ComfyUI.": "无损，兼容性最好。保留透明通道，可以嵌入工作流，拖回 ComfyUI 即可恢复。",
+  "Lossless and usually smaller than PNG. Preserves alpha; the workflow rides in EXIF.": "无损，通常比 PNG 小。保留透明通道，工作流存在 EXIF 里。",
+  "Lossless and compact. Needs pillow-jxl-plugin in ComfyUI's python; browser and node preview support is limited.": "无损且体积小。需要在 ComfyUI 的 Python 里安装 pillow-jxl-plugin；浏览器和节点预览支持有限。",
   "Keep one frame in this many. Output fps is adjusted to keep real-time playback; the Duration counts the frames kept.": "每隔这么多帧保留一帧。输出帧率会随之调整以保持实时播放；时长按保留的帧数计算。",
   "Use the whole video: start at 0 with no Duration limit. Keeps Every nth and Frames for.": "使用整段视频：从 0 开始，不限制时长。“每隔几帧”和“帧数用于”仍然有效。",
   "Play it again and again": "循环播放", "Play the clip from its start": "从头播放片段", "Play the part that comes out": "播放最终输出的部分",
@@ -192,7 +208,7 @@ export const ZH = {
   "The order of the group rows. Canvas: the way the workflow reads, column by column from the left and top to bottom within a column. Title: by title, with numbers in numeric order.": "分组行的顺序。画布：按工作流的阅读顺序，从左到右逐列，每列从上到下。标题：按标题排序，数字按数值大小排。",
   "Toggle looping for this saved preview": "切换此预览的循环播放",
   // ---- tooltips of the nodes the Person Swap and Pika Remix workflows use
-  "A sound file in ComfyUI's input folder. Use Upload to add one.": "ComfyUI input 文件夹里的声音文件。用「上传」添加新的。",
+  "A sound file in ComfyUI's input folder. Use Upload to add one.": "ComfyUI input 文件夹里的声音文件。用“上传”添加新的。",
   "Fill colour of the padding and rotation corners. Video outpaint models key on it: the LTX IC-LoRA paints pure black (#000000) and leaves other colours alone. Now #000000.": "扩边和旋转后空角的填充颜色。视频外扩模型会以它为依据：LTX IC-LoRA 画纯黑（#000000），其他颜色保持不动。当前为 #000000。",
   "Container and codec.": "封装格式和编码。mp4 h264 到处都能播放；mp4 h265 在支持的设备上同画质体积减半；两个 nvenc 选项用 NVIDIA 显卡而不是 CPU 编码（快得多，体积略大）；webm vp9 和 webm av1 适合网页并封装 Opus；mov prores 是 ProRes HQ 剪辑母版；mkv ffv1 是逐位无损，文件非常大；gif 和 webp 没有声音、无限循环，并把每一帧都放进内存，只适合短片段。",
   "Feather of the mask into the kept frames, in pixels. The frames keep a hard edge against the fill whatever the feather, so a black-band outpaint still sees its bars.": "遮罩向保留画面内的羽化，单位像素。无论羽化多少，画面与填充之间都保持硬边，所以黑边外扩仍能看到黑条。",
@@ -223,9 +239,12 @@ export const ZH = {
   "Prompt, caption, or shared text": "提示词、字幕或共用文字",
   "type here": "在此输入",
   "One line for each run": "每次运行写一行",
+  "Scene\n---\nBox 1\n---\nBox 2\n===\nNext picture": "场景\n---\n框 1\n---\n框 2\n===\n下一张图",
+  "File": "文件",
   "A woman in a {red|blue|green} {sweater|jacket}. One choice is picked from each set.": "一位穿着{红色|蓝色|绿色}{毛衣|夹克}的女士。每组花括号里会随机选一项。",
   "Prompt - describe the whole finished canvas": "提示词：描述整个成品画面",
   "Negative prompt (ignored at CFG 1)": "负面提示词（CFG 为 1 时忽略）",
+  "small is for outpainting and inpainting. Pick full when the result must line up with the reference, such as a pose skeleton.": "small 适合扩图和局部重绘。结果必须与参考图对齐时（例如姿势骨架）选 full。",
   "On, the vision tower also sees the reference images. Use on for AnyPaint with a whole-canvas reference; use off for Registered Outpaint with a source-rectangle reference. Match the adapter's conditioning contract.": "开启时，视觉模块也会看到参考图。AnyPaint 配整张画布的参考图时开启；Registered Outpaint 配源矩形参考图时关闭。要与适配器的条件约定保持一致。",
   "0 keeps the source width; set one side only to keep the aspect.": "0 表示保持源宽度；只设一边即可保持宽高比。",
   "0 keeps the source height; set one side only to keep the aspect.": "0 表示保持源高度；只设一边即可保持宽高比。",
@@ -279,6 +298,8 @@ export const ZH = {
   "Long names": "长名称",
   "Mask feather in pixels.": "遮罩羽化，单位像素。",
   "More ratios": "更多比例",
+  "Fewer outputs": "收起输出", "Hide the outputs nothing is wired to": "收起没有连线的输出",
+  "The last output is wired, so none can fold": "最后一个输出已连线，无法收起",
   "Name this stack; saving over an existing name replaces it": "给这组 LoRA 起个名字；用已有名字保存会覆盖它",
   "Not found on Civitai": "Civitai 上没有找到",
   "Output budget in megapixels (x 1024x1024).": "输出像素预算，单位百万像素（x 1024x1024）。",
@@ -351,6 +372,36 @@ export const ZH = {
   "Clean edges": "清理边缘", "Clear haze": "清除薄雾", "Solid above": "高于此值为实", "Smooth video": "视频平滑",
   "white part": "白色部分", "black part": "黑色部分",
   "Detail size": "细节大小", "Detail": "细节", "color + light": "颜色 + 明暗", "light only": "仅明暗", "Edge safe": "保护边缘",
+  // ---- Video ControlNet
+  "Guide by": "引导方式", "Advanced": "高级", "Guides for": "引导步数", "Face points": "面部点", "Hands": "手部", "Pose every": "姿势间隔", "Pose model": "姿势模型", "Pose for": "姿势对象",
+  "pose": "姿势", "edges": "边缘", "own": "自己的", "light": "轻", "normal": "正常", "strong": "强", "custom": "自定义",
+  "everyone": "所有人", "left person": "左边的人", "right person": "右边的人", "biggest person": "最大的人",
+  "Whose moves to guide. For a person swap, pick the person being replaced: only their part of the picture is redrawn, the rest is kept from your clip.": "引导谁的动作。换人时选要被换掉的那个人：只重画这个人所在的部分，其余部分保留原视频。",
+  "Finds the pose on every Nth frame and moves the figure smoothly in between. 2 takes about half the time.": "每隔 N 帧找一次姿势，中间的帧平滑过渡。设为 2 大约省一半时间。",
+  "Guides the first part of the steps only, where the moves are decided. 40% keeps the timing and leaves the new person's look free.": "只引导前一部分步数，动作在这里决定。40% 能保住节奏，又让新的人保留自己的样子。",
+  // ---- Follow Video Latent
+  "Follow": "跟随",
+  // ---- Cast Canvas
+  "how the picture is laid out": "画面怎样排布", "Single": "单图", "Multi panel": "多格", "Collage": "拼贴", "One picture.": "一张完整的图。",
+  "Several panels, as on a comic page. Say what the panels are in the scene, and draw boxes where things go.": "像漫画页一样分成多格。在场景里写明各格内容，并在对应位置画方框。",
+  "Several pictures put together as one.": "把几张图拼成一张。",
+  "+ Medium": "+ 媒介", "+ Colors": "+ 颜色", "Medium": "媒介", "Tags": "标签", "Add tags": "添加标签", "Add colors": "添加颜色",
+  "e.g. poster, studio photography": "例如：海报、棚拍照片", "e.g. teal, warm orange": "例如：青绿、暖橙", "e.g. hero, back view": "例如：主角、背面",
+  "What kind of picture this is: poster, comic page, studio photography. Put a comma between two.": "这是哪种图：海报、漫画页、棚拍照片。多项之间用英文逗号隔开。",
+  "The main colors of the whole picture, as hex codes or names. Put a comma between two.": "整张图的主色，用十六进制色值或颜色名。多项之间用英文逗号隔开。",
+  "The colors of what is in this box, as hex codes or names. Put a comma between two.": "方框里内容的颜色，用十六进制色值或颜色名。多项之间用英文逗号隔开。",
+  "Short words about what is in this box. Put a comma between two.": "描述方框里内容的短词。多项之间用英文逗号隔开。",
+  "Pick a color to add": "选一个颜色加入", "Remove medium": "移除媒介", "Remove colors": "移除颜色", "Remove tags": "移除标签",
+  "Draw a box first: without one, MOSS-Image only reads the scene text.": "请先画一个方框：没有方框时，MOSS-Image 只读场景文字。",
+  "The whole picture: setting, light, style": "整张图：场景、光线、风格", "Negative prompt": "负面提示词", "Negative prompt (does nothing at CFG 1)": "负面提示词（CFG 为 1 时不起作用）",
+  "Separation": "分隔", "Plan steps": "规划步数", "Placement": "定位", "Softness": "柔边",
+  "bodies": "身体", "boxes": "方框", "Scan step": "检测步", "Draft": "草稿", "first": "先做",
+  "Segmenter": "分割器", "Prompt style": "提示词写法",
+  "Guide": "参考图", "Last render": "上次结果", "Scene LoRAs": "整图 LoRA", "Add LoRA": "添加 LoRA",
+  "Add another LoRA": "再加一个 LoRA", "Pick a LoRA": "选择 LoRA", "Back": "后移", "Front": "前移",
+  "Disable": "停用", "Enable": "启用", "Copy": "复制", "Delete": "删除", "Person": "人物", "Object": "物体",
+  "This box": "这个框", "Everywhere": "全图", "Only outside the boxes": "只在方框外", "Apply": "作用范围",
+  "Also show LoRAs made for other models": "也显示为其他模型做的 LoRA",
   // ---- Check layout
   "Check layout": "检查布局",
   "Check again": "再检查一次",
@@ -387,15 +438,14 @@ export const ZH = {
 // Strings that deliberately stay English on a Chinese face: names, symbols
 // and technical terms with no everyday Chinese form.
 export const STAYS_ENGLISH = new Set([
-  "W", "H", "FPS", "CFG", "LoRA", "VRAM", "Seed", "H3", "Civitai",
+  "W", "H", "FPS", "CFG", "LoRA", "VRAM", "VAE", "Seed", "H3", "Civitai",
   "lab", "rgb", "mkl", "bicubic", "bilinear", "lanczos", "nearest", "area",
   "gif", "webp", "mp4 h264", "mp4 h265", "mp4 h264 nvenc", "mp4 h265 nvenc", "mov prores", "mkv ffv1", "webm vp9", "webm av1",
   "big-lama.pt", "loras", "script", "video", "flashvsr_v1.1_fp16.safetensors", "f(a, b, c)", "a + b",
 ]);
 
-// The hint js/shared/scrub_input.mjs adds to every number box's tooltip.
-export const SCRUB_HINT_EN = "拖拽滑杆，点击输入数字或算式（1024*1.5），方向键微调；Shift 精确。";
-export const SCRUB_HINT_ZH = "拖动调节，点击输入数字或算式（如 1024*1.5），方向键步进；按住 Shift 精细调节。";
+// The hint at the end of every number box's tooltip (SCRUB_HINT_EN in i18n.mjs).
+export const SCRUB_HINT = "拖动调节，点击输入数字或算式（如 1024*1.5），方向键步进；按住 Shift 精细调节。";
 
 // A few strings carry a number or a name; the number stays and the words around it change.
 export const PATTERNS = [
@@ -406,5 +456,8 @@ export const PATTERNS = [
   [/^Source · Fill (#[0-9a-fA-F]{6})$/, (m, c) => `素材 · 填充 ${c}`],
   [/^(\d+):(\d+): reshape to this ratio\. The flip button on the left sets the orientation\.$/, (m, a, b) => `${a}:${b}：重塑为此比例。左侧的翻转按钮用来切换横竖方向。`],
   [/^(\d+) things to look at$/, (m, n) => `${n} 处需要看一下`],
+  [/^(\d+) × (\d+), raise Target$/, (m, w, h) => `${w} × ${h}，请调高目标`],
   [/^(\d+) wires$/, (m, n) => `${n} 条连线`],
+  [/^\+ (\d+) outputs$/, (m, n) => `+ ${n} 个输出`],
+  [/^Show all (\d+) outputs$/, (m, n) => `显示全部 ${n} 个输出`],
 ];

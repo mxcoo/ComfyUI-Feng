@@ -30,6 +30,7 @@ import {
   frameAtFraction,
   frameTime,
   framesThrough,
+  framesUntil,
   keyboardStep,
   lastFrameFor,
   latestInFor,
@@ -39,13 +40,19 @@ import {
   railZone,
   setTrimFrame,
   slideRange,
+  slideWindow,
   snapStep,
   snapToValid,
+  startOnFrame,
   windowSeconds,
 } from "./timeline_math.mjs";
 
 const CSS_ID = "ausboss-transform-trim-css-v5";
 const HANDLE_HIT_PX = 9;
+// A press on a handle or the grip changes nothing until it moves this far.
+const DRAG_START_PX = 2;
+// The most max_frames holds (the backend's limit).
+const MAX_FRAMES = 100000;
 // Connected inputs that set the length themselves, in the backend's order of
 // precedence: fixed_frames replaces the window, a cap replaces the Length.
 const LENGTH_INPUTS = ["fixed_frames", "frame_load_cap", "max_frames"];
@@ -191,6 +198,9 @@ export function mountTransformTrim({ get, set, has = () => true, driven = () => 
     return number(name, get(name, 0)) ?? get(name, 0);
   };
   const countAtRunTime = () => COUNT_INPUTS.some((name) => driven(name) && number(name, null) == null);
+  // A set frame rate, wired or typed: source frames and clip frames no longer
+  // count one for one.
+  const resampled = () => driven("force_rate") || Number(get("force_rate", 0)) > 0;
   const outFps = () => (outputRate ? outputRate() : info().fps / everyNth());
   // min_seconds / max_seconds: the clip's length stays inside them. A
   // connected limit only the run knows counts as none here.
@@ -200,11 +210,15 @@ export function mountTransformTrim({ get, set, has = () => true, driven = () => 
   );
   const limitWords = () => {
     const { min, max } = limits();
-    if (min > 0 && max > 0) return min === max ? `${secondsText(min)} s long` : `between ${secondsText(min)} and ${secondsText(max)} s`;
+    if (min > 0 && max > 0) return min === max ? `${secondsText(min)} 秒长` : `在 ${secondsText(min)} 到 ${secondsText(max)} 秒之间`;
     return max > 0 ? `最多 ${secondsText(max)} s` : `至少 ${secondsText(min)} s`;
   };
   // A Duration in output frames, held inside the limits.
-  const holdFrames = (frames) => (limits().active && outFps() > 0 ? limitFrames(frames, limits(), outFps(), snapRule()) : frames);
+  const holdFrames = (frames) => {
+    const held = limits().active && outFps() > 0 ? limitFrames(frames, limits(), outFps(), snapRule()) : frames;
+    return held > MAX_FRAMES ? snapToValid(MAX_FRAMES, snapRule(), -1) : held;
+  };
+  const heldNote = (frames) => (frames > MAX_FRAMES ? `时长最多保持 ${MAX_FRAMES} 帧。` : `片段保持 ${limitWords()}。`);
   const planValues = () => {
     const wired = wiredBy();
     const values = {
@@ -217,7 +231,7 @@ export function mountTransformTrim({ get, set, has = () => true, driven = () => 
       wired,
       wiredFrames: wired ? number(wired, null) : null,
       outputFps: outputRate ? outputRate() : info().fps,
-      resampled: driven("force_rate"),
+      resampled: resampled(),
     };
     // The window the run uses under the limits (the backend's
     // limit_clip_length), so the rail shows what will come out. An exact
@@ -246,13 +260,26 @@ export function mountTransformTrim({ get, set, has = () => true, driven = () => 
     if (current?.last == null || !clip.fps) return null;
     return (current.last + 1) / clip.fps;
   };
+  // The last source frame on screen before the clip ends. At a low rate it
+  // lies past `last`, the one the final output frame was taken from.
+  const lastShown = (current) => {
+    const clip = info();
+    const end = endSecondsOf(current);
+    if (end == null || !clip.fps) return current?.last ?? null;
+    return Math.min(clip.count - 1, Math.max(current.first, Math.ceil(end * clip.fps - 1e-7) - 1));
+  };
   const endDriven = () => driven("end_frame") || driven("end_seconds");
+  // No end and no Duration: the clip runs to the end of the video, wherever
+  // it starts.
+  const openEnded = (current) => current.mode === "free" && !endDriven() && !(boundSeconds("end") > 0);
+  // Output frames from IN up to a time in the source, at a set rate.
+  const framesToTime = (end) => framesUntil(startOnFrame(info(), planValues().start), end, outFps() * everyNth(), everyNth());
   // The latest IN that keeps the whole Duration. With a connected rate the
   // count is in output frames, so the source grid would stop IN far too soon
   // (the 2.25 face stopped a 240-frame Length at IN 7 on a 247-frame clip).
   const latestIn = (current) => {
     const clip = info();
-    if (driven("force_rate")) {
+    if (resampled()) {
       if (current.latestStart == null) return clip.count - 1;
       return current.latestStart > 0 ? current.latestStart : clip.count - 1;
     }
@@ -316,7 +343,7 @@ export function mountTransformTrim({ get, set, has = () => true, driven = () => 
   // first edit, so the run outputs exactly what it did. A connected end
   // keeps the window as it is.
   const adoptLength = (current) => {
-    if (current.mode === "free" && !endDriven() && current.frames != null) {
+    if (current.mode === "free" && !endDriven() && current.frames != null && current.frames <= MAX_FRAMES) {
       set("max_frames", Math.max(1, current.frames));
       set("end_seconds", 0);
       return plan();
@@ -328,12 +355,25 @@ export function mountTransformTrim({ get, set, has = () => true, driven = () => 
     writeStart(current.first);
     return plan();
   };
+  // A start edit keeps an open end open: there is no Duration to keep.
+  const adoptForStart = (current) => (openEnded(current) ? current : adoptLength(current));
+  // Store a Duration in output frames; returns the frame to park on.
+  const writeFrames = (current, wanted, was = wanted) => {
+    let frames = snapToValid(Math.max(1, wanted), snapRule(), Math.sign(wanted - was));
+    const room = roomFrames();
+    if (room != null) frames = Math.min(frames, Math.max(1, room));
+    const held = holdFrames(frames);
+    stopNote = held !== frames ? heldNote(frames) : "";
+    set("max_frames", held);
+    set("end_seconds", 0);
+    return plan()?.last ?? current.first;
+  };
   // A trim edge moved: store it and park the playhead on that edge's frame,
   // so the stage shows the first or last frame the run keeps.
   const moveEdge = (edge, frame, settled) => {
     if (!trim || locked(edge)) return;
     const clip = info();
-    const current = adoptLength(plan());
+    const current = edge === "start" ? adoptForStart(plan()) : adoptLength(plan());
     const nth = everyNth();
     let parked;
     if (edge === "start") {
@@ -349,6 +389,9 @@ export function mountTransformTrim({ get, set, has = () => true, driven = () => 
         set("end_seconds", 0);
       } else if (current.mode === "wired" && current.latestStart != null && !countAtRunTime()) {
         parked = Math.min(clampFrame(frame, clip), current.latestStart);
+      } else if (openEnded(current)) {
+        parked = clampFrame(frame, clip);
+        stopNote = "";
       } else {
         parked = setTrimFrame({ first: current.first, last: current.windowLast }, "start", frame, clip).first;
       }
@@ -357,22 +400,22 @@ export function mountTransformTrim({ get, set, has = () => true, driven = () => 
       const target = Math.max(current.first, clampFrame(frame, clip));
       stopNote = "";
       let frames = framesThrough(current.first, target, nth, snapRule());
-      if (driven("force_rate") && outFps() > 0) {
-        // Output frames at the linked rate from IN to the handle's boundary.
-        frames = snapToValid(Math.max(1, Math.round(((target + 1) / clip.fps - planValues().start) * outFps())), snapRule());
+      if (resampled() && outFps() > 0) {
+        // Output frames at the set rate from IN to the handle's boundary.
+        frames = snapToValid(Math.max(1, framesToTime((target + 1) / clip.fps)), snapRule());
         const room = roomFrames();
         if (room != null) frames = Math.min(frames, Math.max(1, room));
       }
       // The limits stop OUT where the clip would get too short or too long.
       const held = holdFrames(frames);
-      if (held !== frames) stopNote = `片段保持 ${limitWords()}.`;
+      if (held !== frames) stopNote = heldNote(frames);
       frames = held;
       if (current.mode === "length") {
         set("max_frames", frames);
         set("end_seconds", 0);
         parked = plan()?.last ?? Math.min(clip.count - 1, lastFrameFor(current.first, frames, nth));
       } else {
-        parked = driven("force_rate") ? target : lastFrameFor(current.first, frames, nth);
+        parked = resampled() ? target : lastFrameFor(current.first, frames, nth);
         writeEnd(current.first, parked);
       }
     }
@@ -381,24 +424,38 @@ export function mountTransformTrim({ get, set, has = () => true, driven = () => 
   };
   // The grip slides the kept part: a Length moves with IN (OUT follows), a
   // free window keeps its span and both edges move.
+  const slideBounds = (current) => (current.mode === "length" && resampled()
+    ? { min: 0, max: Math.max(0, current.latestStart ?? 0) }
+    : slideRange(info(), current, everyNth()));
   const canSlide = () => {
     // With a connected rate, IN itself slides the clip at its Duration.
     if (!trim || locked("start") || driven("force_rate")) return false;
     const current = plan();
     if (!current || !["length", "fixed", "free"].includes(current.mode)) return false;
     if (current.mode === "free" && locked("end")) return false;
-    const range = slideRange(info(), current, everyNth());
+    const range = slideBounds(current);
     return range.max > range.min;
   };
   const slideTo = (target, settled) => {
     const clip = info();
     const current = plan();
-    const range = slideRange(clip, current, everyNth());
+    const range = slideBounds(current);
     const first = Math.max(range.min, Math.min(range.max, Math.round(target)));
+    if (first === current.first) {
+      seek(first, settled);
+      if (settled) onCommit?.();
+      return;
+    }
     if (current.mode === "free") {
       const spanFrames = current.windowLast - current.first;
-      writeStart(first);
-      writeEnd(first, Math.min(clip.count - 1, first + spanFrames));
+      if (resampled() && outFps() > 0) {
+        const moved = slideWindow(clip, planValues(), first, outFps() * everyNth());
+        set("start_seconds", moved.start_seconds);
+        set("end_seconds", moved.end_seconds);
+      } else {
+        writeStart(first);
+        writeEnd(first, Math.min(clip.count - 1, first + spanFrames));
+      }
       seek(first, settled);
       if (settled) onCommit?.();
       return;
@@ -467,7 +524,8 @@ export function mountTransformTrim({ get, set, has = () => true, driven = () => 
       handle.style.cursor = isLocked ? "not-allowed" : "";
       handle.title = isLocked ? lockTip(edge)
         : edge === "start"
-          ? durationFills(current) ? "往后拖可以更晚开始。时长比视频还长，所以片段会一直跑到视频末尾。"
+          ? openEnded(current) ? "往后拖可以更晚开始。片段会一直跑到视频末尾。"
+            : durationFills(current) ? "往后拖可以更晚开始。时长比视频还长，所以片段会一直跑到视频末尾。"
             : "拖动可移动片段，时长不变。Shift + 方向键一次移一帧。"
           : "拖动改时长，起点不动。";
       handle.setAttribute("aria-valuemin", "0");
@@ -488,13 +546,15 @@ export function mountTransformTrim({ get, set, has = () => true, driven = () => 
       controls.reset.title = free ? `用整段视频：从 0 开始，不限 Duration。保留「每 N 帧」${has("frame_snap") ? " 和「帧用于」" : ""}.` : "把起点移到视频开头；关联的长度不变。";
       controls.reset.disabled = locked("start") && !free;
     }
-    controls.every_nth?.set(get("every_nth", 1));
+    controls.force_rate?.set(Number(number("force_rate", get("force_rate", 0))) || null);
+    disableControl(controls.force_rate, driven("force_rate"), "帧率由已连接的输入提供。");
+    controls.every_nth?.set(number("every_nth", get("every_nth", 1)) ?? get("every_nth", 1));
     disableControl(controls.every_nth, driven("every_nth"), "「每 N 帧」由已连接的输入提供。");
     if (controls.frame_snap) {
       controls.frame_snap.value = snapRule();
       const exact = current.mode === "fixed" || (current.mode === "wired" && wired === "fixed_frames");
       controls.frame_snap.disabled = exact || driven("frame_snap");
-      controls.frame_snap.title = exact ? "已按精确的 fixed_frames 数量使用，这项不生效。" : "保持视频模型认的帧数：LTX 要 8n+1（49、97、121），Wan 要 4n+1。时长会按这些帧数跳。Any 保留每一帧。";
+      controls.frame_snap.title = exact ? "已按精确的 fixed_frames 数量使用，这项不生效。" : "保持视频模型认的帧数：LTX 要 8n+1（49、97、121），Wan 要 4n+1，MiniMax H3 要 17n+5（124、226）。时长会按这些帧数步进。「任意」保留每一帧。";
     }
     syncSummary(clip);
   };
@@ -521,12 +581,13 @@ export function mountTransformTrim({ get, set, has = () => true, driven = () => 
     if (event.target === handles.start) return { fraction, zone: "start" };
     if (event.target === handles.end && !handles.end.hidden) return { fraction, zone: "end" };
     const clip = info();
-    const window = currentWindow();
+    const current = plan();
+    const end = endSecondsOf(current);
     // Screen pixels, so the zone keeps its size whatever the graph zoom.
     const zone = railZone({
       x,
-      inX: fractionOfFrame(window.first, clip, "start") * width,
-      outX: fractionOfFrame(window.last, clip, "end") * width,
+      inX: fractionOfFrame(current.first, clip, "start") * width,
+      outX: end != null && clip.fps > 0 ? Math.min(1, end * clip.fps / clip.count) * width : fractionOfFrame(current.last ?? current.windowLast, clip, "end") * width,
       hasOut: !handles.end.hidden,
       hitPx: HANDLE_HIT_PX,
       onGrip: !grip.hidden && grip.contains(event.target),
@@ -536,6 +597,12 @@ export function mountTransformTrim({ get, set, has = () => true, driven = () => 
   const applyPointer = (zone, fraction, settled, gesture = drag) => {
     const clip = info();
     if (zone === "playhead") { seek(frameAtFraction(fraction, clip), settled); return; }
+    if (gesture && !gesture.moved) {
+      // Only a press so far: show that edge's frame, store nothing.
+      const window = currentWindow();
+      seek(zone === "end" ? window.last : window.first, settled);
+      return;
+    }
     if (zone === "grip") {
       if (gesture) slideTo(gesture.first + Math.round((fraction - gesture.origin) * clip.count), settled);
       return;
@@ -548,7 +615,7 @@ export function mountTransformTrim({ get, set, has = () => true, driven = () => 
     event.preventDefault(); event.stopPropagation();
     const { fraction, zone } = hit(event);
     if (zone !== "playhead" && zone !== "window" && locked(zone)) return;
-    drag = { zone, fraction, origin: fraction, first: currentWindow().first, pointerId: event.pointerId };
+    drag = { zone, fraction, origin: fraction, x: event.clientX, moved: false, first: currentWindow().first, pointerId: event.pointerId };
     rail.classList.toggle("is-sliding", zone === "grip");
     try { rail.setPointerCapture(event.pointerId); } catch { /* mouse fallback */ }
     applyPointer(zone, fraction, false);
@@ -560,6 +627,7 @@ export function mountTransformTrim({ get, set, has = () => true, driven = () => 
       return;
     }
     event.preventDefault(); event.stopPropagation();
+    if (Math.abs(event.clientX - drag.x) > DRAG_START_PX) drag.moved = true;
     drag.fraction = hit(event).fraction;
     applyPointer(drag.zone, drag.fraction, false);
   });
@@ -599,6 +667,15 @@ export function mountTransformTrim({ get, set, has = () => true, driven = () => 
         // OUT steps by output frames, to the next count the snap rule keeps.
         const current = plan();
         const nth = everyNth();
+        if (resampled() && outFps() > 0) {
+          const now = adoptLength(current);
+          if (now.mode !== "length" || now.frames == null) return;
+          const step = event.shiftKey ? 1 : Math.max(1, Math.round(outFps()));
+          const wanted = event.key === "Home" ? 1 : event.key === "End" ? roomFrames() ?? now.frames : now.frames + step * direction;
+          seek(writeFrames(now, wanted, now.frames), true);
+          onCommit?.();
+          return;
+        }
         const frames = current.frames ?? framesThrough(window.first, window.last, nth, snapRule());
         const step = Math.max(1, Math.round(keyboardStep(clip, event.shiftKey) / nth));
         const next = event.key === "Home" ? 1 : event.key === "End" ? framesThrough(window.first, clip.count - 1, nth, snapRule()) : snapToValid(frames + step * direction, snapRule(), direction);
@@ -672,9 +749,8 @@ export function mountTransformTrim({ get, set, has = () => true, driven = () => 
       const clip = info();
       const current = plan();
       const end = getUnits() === "f" ? (Math.round(value) + 1) / clip.fps : value;
-      if (driven("force_rate")) {
-        const rate = outFps();
-        return rate > 0 ? Math.round((end - boundSeconds("start")) * rate) : null;
+      if (resampled()) {
+        return outFps() > 0 ? framesToTime(end) : null;
       }
       return framesThrough(current.first, Math.ceil(end * clip.fps - 1e-7) - 1, everyNth(), snapRule());
     };
@@ -683,9 +759,10 @@ export function mountTransformTrim({ get, set, has = () => true, driven = () => 
       const current = adoptLength(plan());
       if (current.mode !== "length") return;
       const was = current.requested ?? get("max_frames", 1);
-      set("max_frames", holdFrames(snapToValid(Math.max(1, frames), snapRule(), Math.sign(frames - was))));
+      const asked = snapToValid(Math.max(1, frames), snapRule(), Math.sign(frames - was));
+      set("max_frames", holdFrames(asked));
       set("end_seconds", 0);
-      stopNote = "";
+      stopNote = asked > MAX_FRAMES ? heldNote(asked) : "";
     };
     const defs = [
       ["start", "Start", "片段在源视频里的起点。"],
@@ -706,7 +783,7 @@ export function mountTransformTrim({ get, set, has = () => true, driven = () => 
             if (locked("start")) return;
             // A typed start is kept even when the Duration no longer fits;
             // the note below says what fits and offers both fixes.
-            adoptLength(plan());
+            adoptForStart(plan());
             const frame = clampFrame(toFrames.start(value), info());
             writeStart(frame);
             stopNote = "";
@@ -815,7 +892,7 @@ export function mountTransformTrim({ get, set, has = () => true, driven = () => 
       placeholder: current.mode === "wired" && asked == null ? "运行时" : "",
     });
 
-    const lastSource = endSec == null ? null : Math.min(clip.count - 1, Math.max(first, Math.ceil(endSec * clip.fps - 1e-7) - 1));
+    const lastSource = endSec == null ? null : lastShown(current);
     showField("end", {
       value: endSec == null ? null : seconds ? endSec : lastSource,
       unit: seconds ? "s" : "fr", decimals: seconds ? 2 : 0,
@@ -861,6 +938,16 @@ export function mountTransformTrim({ get, set, has = () => true, driven = () => 
 
   if (trim) {
     const sampling = el("div", "ausboss-transform-trim-line wrap");
+    if (has("force_rate")) {
+      const rateLabel = el("label", "", "帧率");
+      controls.force_rate = makeScrubInput({ value: Number(get("force_rate", 0)) || null, min: 0, max: 1000, step: 1, decimals: 3, minDecimals: 0,
+        allowEmpty: true, emptyStart: 24, placeholder: "自动",
+        title: "按这个帧率加载片段，不管文件本身是什么帧率。仍按实时速度播放。留空沿用文件自己的帧率。",
+        onChange: (next) => { if (!driven("force_rate")) set("force_rate", next ?? 0); sync(); }, onSettle: onCommit,
+      });
+      rateLabel.append(controls.force_rate.root);
+      sampling.append(rateLabel);
+    }
     const nthLabel = el("label", "", "每 N 帧");
     controls.every_nth = makeScrubInput({ value: get("every_nth", 1), min: 1, max: 512, step: 1, decimals: 0,
       title: "每这么多帧保留一帧。输出帧率会调整以保持实时播放；时长按保留的帧数算。",
@@ -869,14 +956,14 @@ export function mountTransformTrim({ get, set, has = () => true, driven = () => 
     nthLabel.append(controls.every_nth.root);
     sampling.append(nthLabel, el("span", "spacer"));
     if (has("frame_snap")) {
-      // Video models keep 8n+1 (LTX) or 4n+1 (Wan) frames and drop the
+      // Video models keep 8n+1 (LTX), 4n+1 (Wan) or 17n+5 (H3) frames and drop the
       // rest; snapping here keeps the clip, its audio, and its stitcher the
       // same length as what comes back from the sampler.
       const label = el("label", "", "帧用于");
       label.style.marginLeft = "auto";
       const select = el("select");
-      // The stored values stay free / 8n+1 / 4n+1; only the words change.
-      for (const [rule, words] of [["free", "any"], ["8n+1", "LTX (8n+1)"], ["4n+1", "Wan (4n+1)"]]) {
+      // The stored values stay free / 8n+1 / 4n+1 / 17n+5; only the words change.
+      for (const [rule, words] of [["free", "any"], ["8n+1", "LTX (8n+1)"], ["4n+1", "Wan (4n+1)"], ["17n+5", "H3 (17n+5)"]]) {
         const option = el("option", "", words); option.value = rule; select.append(option);
       }
       select.addEventListener("change", () => {
@@ -907,13 +994,26 @@ export function mountTransformTrim({ get, set, has = () => true, driven = () => 
         moveEdge("start", 0, true);
       }
     });
-    sampling.append(unitPill);
-    footer.append(useStart, el("span", "spacer"), reset);
+    // The Frame rate box takes the unit pill's room, so the pill sits between
+    // the two buttons there and the panel keeps its height.
+    if (has("force_rate")) footer.append(useStart, el("span", "spacer"), unitPill, el("span", "spacer"), reset);
+    else {
+      sampling.append(unitPill);
+      footer.append(useStart, el("span", "spacer"), reset);
+    }
     root.append(sampling, footer);
   }
   root.addEventListener("pointerdown", (event) => {
     if (event.target.closest("button,input,select")) event.stopPropagation();
   });
   sync();
-  return { root, sync, info, window: currentWindow, moveEdge, plan };
+  // What playing the clip shows: its first source frame, the last one on
+  // screen before it ends, and that end in seconds (null: only the run knows).
+  const playback = () => {
+    const window = currentWindow();
+    if (!trim || countAtRunTime()) return { ...window, endSeconds: null };
+    const current = plan();
+    return { first: window.first, last: lastShown(current) ?? window.last, endSeconds: endSecondsOf(current) };
+  };
+  return { root, sync, info, window: currentWindow, playback, moveEdge, plan };
 }

@@ -418,6 +418,44 @@
       },
       "13": {
         "name": "保留片段声音"
+      },
+      "14": {
+        "name": "替换谁"
+      }
+    }
+  },
+  "AUSBOSS_NODES_H3UpscaleLatent": {
+    "display_name": "H3 潜空间放大 🆎",
+    "description": "为 MiniMax H3 片段的第二遍处理在潜空间里放大。把片段的帧经 VAE 编码后接进来，选好短边，它就用 H3 潜空间放大模型放大，保持画面比例。接上片段的声音和音频 VAE，声音会被锁定：采样器只重画画面，声音原样保留，口型保持同步。宽度、高度和帧数直接输出给 H3 条件节点。采样器请用低降噪，例如 0.3。",
+    "inputs": {
+      "latent": {
+        "name": "潜空间"
+      },
+      "upscale_model": {
+        "name": "放大模型"
+      },
+      "short_edge": {
+        "name": "短边"
+      },
+      "audio": {
+        "name": "音频"
+      },
+      "audio_vae": {
+        "name": "音频 VAE"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "潜空间"
+      },
+      "1": {
+        "name": "宽度"
+      },
+      "2": {
+        "name": "高度"
+      },
+      "3": {
+        "name": "帧数"
       }
     }
   },
@@ -510,6 +548,12 @@
       },
       "6": {
         "name": "提示图像"
+      },
+      "7": {
+        "name": "文件名"
+      },
+      "8": {
+        "name": "未涂抹原图"
       }
     }
   },
@@ -727,6 +771,9 @@
       },
       "reference_curve": {
         "name": "参考强度曲线"
+      },
+      "reference_size": {
+        "name": "参考尺寸"
       }
     },
     "outputs": {
@@ -979,6 +1026,9 @@
       },
       "single_frame": {
         "name": "单帧"
+      },
+      "force_rate": {
+        "name": "帧率"
       }
     },
     "outputs": {
@@ -1082,6 +1132,9 @@
       },
       "free_vram": {
         "name": "释放显存"
+      },
+      "zoom_in": {
+        "name": "放大查找"
       }
     },
     "outputs": {
@@ -1327,7 +1380,7 @@
   },
   "AUSBOSS_NODES_SaveImage": {
     "display_name": "保存图像 🆎",
-    "description": "把 IMAGE 批次保存为 PNG、无损 WebP 或无损 JPEG XL，可以嵌入工作流，也可以特意不嵌入。文件名可以在这里组合（前缀加上你打开的标签：日期、时间、尺寸、防重名计数器、批次编号），也可以由 filename 输入直接指定，这样编辑或打标的流程能保留源文件名。caption 不为空时，会写一个同名的 .txt 文件，正好组成数据集的图片和标注。",
+    "description": "把 IMAGE 批次保存为 PNG、WebP、JPEG XL 或 AVIF，可以嵌入工作流，也可以特意不嵌入。文件名可以在这里组合（前缀加上你打开的标签：日期、时间、尺寸、防重名计数器、批次编号），也可以由 filename 输入直接指定，这样编辑或打标的流程能保留源文件名。caption 不为空时，会写一个同名的 .txt 文件，正好组成数据集的图片和标注。",
     "inputs": {
       "images": {
         "name": "图像"
@@ -1382,6 +1435,9 @@
       },
       "autosave": {
         "name": "自动保存"
+      },
+      "quality": {
+        "name": "质量"
       }
     },
     "outputs": {
@@ -1426,6 +1482,12 @@
       },
       "step_preview": {
         "name": "步骤预览"
+      },
+      "first_piece": {
+        "name": "第一段"
+      },
+      "last_piece": {
+        "name": "最后一段"
       }
     },
     "outputs": {
@@ -1556,6 +1618,9 @@
       },
       "follow_changes": {
         "name": "跟随变化"
+      },
+      "empty_mask": {
+        "name": "空遮罩时"
       }
     },
     "outputs": {
@@ -1596,6 +1661,9 @@
       },
       "limit": {
         "name": "上限"
+      },
+      "file": {
+        "name": "文件"
       }
     },
     "outputs": {
@@ -1918,6 +1986,56 @@
       }
     }
   },
+  "AUSBOSS_NODES_VideoPieces": {
+    "display_name": "视频分块 🆎",
+    "description": "为一次只能生成几秒的视频模型，把长片段规划成一块一块，供每轮生成一块的循环使用。每块重复前一块最后的几帧，让两块接得上；遇到镜头之间的剪切就从剪切处开始新的一块，所以一块里不会混进两个镜头。把 pieces 接到 Start Loop 的最大迭代（For，步长 1），把循环的迭代序号接到 piece。",
+    "inputs": {
+      "piece_frames": {
+        "name": "每块帧数"
+      },
+      "shared_frames": {
+        "name": "共用帧数"
+      },
+      "split_at_cuts": {
+        "name": "在剪切处分块"
+      },
+      "scene_cut_threshold": {
+        "name": "场景切换阈值"
+      },
+      "images": {
+        "name": "图像"
+      },
+      "clip_settings": {
+        "name": "片段设置"
+      },
+      "piece": {
+        "name": "第几块"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "块数"
+      },
+      "1": {
+        "name": "起始帧"
+      },
+      "2": {
+        "name": "帧数"
+      },
+      "3": {
+        "name": "共用帧"
+      },
+      "4": {
+        "name": "接续前一块"
+      },
+      "5": {
+        "name": "最长镜头起始帧"
+      },
+      "6": {
+        "name": "最长镜头帧数"
+      }
+    }
+  },
   "AUSBOSS_NODES_WorkflowNote": {
     "display_name": "工作流说明 🆎",
     "description": "用来分享的工作流卡片：大标题、Markdown 使用说明、工作流需要的模型（带下载按钮和存放的文件夹）、依赖的节点包，以及你的链接。每个模型和节点包都会和当前安装比对，标出已安装或缺失，打开工作流的人能清楚看到还差什么。点铅笔编辑；切换到横幅布局可以只显示标题。它不参与运行：没有输出。",
@@ -1926,6 +2044,10 @@
         "name": "说明"
       }
     }
+  },
+  "AUSBOSS_NODES_WorkflowBookmark": {
+    "display_name": "工作流书签 🆎",
+    "description": "在工作流里标记常用位置，按快捷键直接跳转。把它放在任意区域或组旁边，点击按键徽章绑定快捷键（支持主键盘数字、小键盘或组合键），选择按设定缩放停靠在当前位置，或自动把所在整个组完整居中显示在屏幕上。再按一次同一个快捷键就能回到跳转前的位置。只在当前打开的工作流标签页内生效，从不运行，也没有连线。"
   },
   "AUSBOSS_NODES_WorkflowSwitches": {
     "display_name": "工作流开关 🆎",
@@ -2258,6 +2380,435 @@
     "outputs": {
       "0": {
         "name": "曲线"
+      }
+    }
+  },
+  "AUSBOSS_NODES_VideoControlNet": {
+    "display_name": "视频 ControlNet 🆎",
+    "description": "通过 H3 Fun ControlNet，让 MiniMax H3 视频照搬一段已有视频的身体动作。把它接在模型上、采样器之前，并接入那段视频。按姿势跟随人的姿势；边缘跟随轮廓；自己的使用你接入的引导视频（深度、涂鸦或别处做的任何视频）。大多数视频选正常强度。在高级里，可以用曲线设定随视频时间变化的强度，并选择引导多少步。引导输出显示它跟随的视频。",
+    "inputs": {
+      "model": {
+        "name": "模型"
+      },
+      "model_patch": {
+        "name": "模型补丁"
+      },
+      "vae": {
+        "name": "vae"
+      },
+      "video": {
+        "name": "视频"
+      },
+      "guide_by": {
+        "name": "引导方式"
+      },
+      "strength": {
+        "name": "强度"
+      },
+      "custom_strength": {
+        "name": "自定义强度"
+      },
+      "guide_steps": {
+        "name": "引导步数"
+      },
+      "curve": {
+        "name": "强度曲线"
+      },
+      "face_points": {
+        "name": "面部点"
+      },
+      "hands": {
+        "name": "手部"
+      },
+      "pose_model": {
+        "name": "姿势模型"
+      },
+      "guide_video": {
+        "name": "引导视频"
+      },
+      "pose_every": {
+        "name": "姿势间隔",
+        "tooltip": "仅姿势：每隔 N 帧找一次姿势，中间的帧平滑过渡。设为 2 找姿势大约快一倍。"
+      },
+      "pose_of": {
+        "name": "姿势对象",
+        "tooltip": "仅姿势：引导谁的动作。换人时选要被换掉的那个人：视频里的其他人保持原样。"
+      },
+      "who": {
+        "name": "替换谁"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "模型"
+      },
+      "1": {
+        "name": "引导"
+      },
+      "2": {
+        "name": "找到"
+      },
+      "3": {
+        "name": "姿势"
+      },
+      "4": {
+        "name": "脸"
+      }
+    }
+  },
+  "AUSBOSS_NODES_FollowCrop": {
+    "display_name": "跟随裁剪 🆎",
+    "description": "从视频里裁出一个方块，方块始终跟着遮罩标出的东西（比如一张脸），这样模型可以把它放大重画。接入视频的帧，以及每一帧里标出这个东西的遮罩。方块会跟着它移动和缩放，所以它在裁剪的每一帧里都一样大。重画之后，把结果和 follow 输出接到跟随贴回 🆎。hidden 输出是同一段裁剪，但标出的区域已被模糊掉，给不该看到原内容的模型用。遮罩为空的帧保持原样。",
+    "inputs": {
+      "images": {
+        "name": "图像"
+      },
+      "mask": {
+        "name": "遮罩"
+      },
+      "size": {
+        "name": "裁剪尺寸"
+      },
+      "room": {
+        "name": "留白"
+      },
+      "outline": {
+        "name": "外沿"
+      },
+      "mask_backwards": {
+        "name": "倒放遮罩"
+      },
+      "also_redraw": {
+        "name": "额外重绘"
+      },
+      "show_shapes": {
+        "name": "显示形状"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "裁剪"
+      },
+      "1": {
+        "name": "隐藏"
+      },
+      "2": {
+        "name": "重画遮罩"
+      },
+      "3": {
+        "name": "保留遮罩"
+      },
+      "4": {
+        "name": "follow"
+      },
+      "5": {
+        "name": "报告"
+      },
+      "6": {
+        "name": "找到"
+      }
+    }
+  },
+  "AUSBOSS_NODES_FollowPaste": {
+    "display_name": "跟随贴回 🆎",
+    "description": "把跟随裁剪 🆎 的方块在重画后贴回视频，只贴在遮罩所在的地方，其余都是原视频自己的像素。新区域会采用原视频的颜色，快速运动时也会带上和原视频一样的模糊。把必须保持原样的部分（比如头发）的遮罩接到 leave_alone。重画结果没有对应帧的那些帧保持原样。",
+    "inputs": {
+      "images": {
+        "name": "图像"
+      },
+      "follow": {
+        "name": "follow"
+      },
+      "tone_match": {
+        "name": "色调匹配"
+      },
+      "motion_smear": {
+        "name": "运动模糊"
+      },
+      "leave_alone": {
+        "name": "保持不动"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "图像"
+      },
+      "1": {
+        "name": "贴回遮罩"
+      },
+      "2": {
+        "name": "报告"
+      }
+    }
+  },
+  "AUSBOSS_NODES_FollowVideoLatent": {
+    "display_name": "跟随视频 Latent 🆎",
+    "description": "让 MiniMax H3 视频跟随一段已有视频的动作和节奏。把它放在空视频 latent 和采样器之间，并接入视频的帧。每一步都会把一点原视频混回去，所以换人时动作能踩准节拍。大多数视频选正常；紧跟得更紧，但原来的人可能会回来；自定义可以自己设定强度。关闭时 latent 原样通过，适合不该照搬原视频动作的编辑。",
+    "inputs": {
+      "latent": {
+        "name": "latent"
+      },
+      "vae": {
+        "name": "vae"
+      },
+      "frames": {
+        "name": "帧"
+      },
+      "follow": {
+        "name": "跟随"
+      },
+      "strength": {
+        "name": "强度"
+      },
+      "hold_frames": {
+        "name": "保留帧"
+      },
+      "hold": {
+        "name": "保留"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "latent"
+      }
+    }
+  },
+  "AUSBOSS_NODES_Upscale": {
+    "display_name": "放大 🆎",
+    "description": "用你选的放大器把图片放大并变清晰：SeedVR2、Kandinsky SR，或 4x-UltraSharp 这类放大模型。打开节点上的「对比」，可以在同一张图上试几个放大器，并把每个结果和原图对比。留在选中状态的标签就是节点的输出。关闭「对比」时只运行选中的放大器，不保存任何额外文件。",
+    "inputs": {
+      "image": {
+        "name": "图像"
+      },
+      "upscaler": {
+        "name": "放大器"
+      },
+      "scale": {
+        "name": "放大倍数"
+      },
+      "vae": {
+        "name": "vae"
+      },
+      "creativity": {
+        "name": "创造力"
+      },
+      "seed": {
+        "name": "种子"
+      },
+      "color_fix": {
+        "name": "颜色修正"
+      },
+      "compare": {
+        "name": "对比"
+      },
+      "compare_with": {
+        "name": "对比列表"
+      },
+      "video": {
+        "name": "视频"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "图像"
+      },
+      "1": {
+        "name": "对比图像"
+      }
+    }
+  },
+  "AUSBOSS_NODES_CastCanvasMoss": {
+    "display_name": "角色画布 · MOSS-Image 🆎",
+    "description": "为每个人画一个框，并给每个框配上自己的 LoRA。MOSS-Image 会读取这些框，把每个人放在你画的位置，每个 LoRA 只改变它自己的人物。几步之后，节点会找到每个人的身体，让 LoRA 贴合身体的形状。",
+    "inputs": {
+      "model": {
+        "name": "模型"
+      },
+      "clip": {
+        "name": "CLIP"
+      },
+      "width": {
+        "name": "宽度"
+      },
+      "height": {
+        "name": "高度"
+      },
+      "scene": {
+        "name": "场景"
+      },
+      "negative": {
+        "name": "负面提示词"
+      },
+      "separation": {
+        "name": "分隔强度"
+      },
+      "softness": {
+        "name": "边缘柔化"
+      },
+      "batch_size": {
+        "name": "批次大小"
+      },
+      "follow_bodies": {
+        "name": "跟随身体"
+      },
+      "scan_step": {
+        "name": "检测步数"
+      },
+      "draft": {
+        "name": "草稿"
+      },
+      "segmenter": {
+        "name": "分割器"
+      },
+      "canvas": {
+        "name": "画布"
+      },
+      "caption_1": {
+        "name": "描述 1"
+      },
+      "caption_2": {
+        "name": "描述 2"
+      },
+      "caption_3": {
+        "name": "描述 3"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "模型"
+      },
+      "1": {
+        "name": "正面条件"
+      },
+      "2": {
+        "name": "负面条件"
+      },
+      "3": {
+        "name": "Latent"
+      },
+      "4": {
+        "name": "遮罩"
+      },
+      "5": {
+        "name": "提示词"
+      }
+    }
+  },
+  "AUSBOSS_NODES_CastCanvasKrea2": {
+    "display_name": "角色画布 · Krea 2 🆎",
+    "description": "为每个人画一个框，并给每个框配上自己的 LoRA。Krea 2 不会读取框，所以节点用文字说明每个框的位置，并在画面成形时把每段描述和 LoRA 留在框内。几步之后，节点会找到每个人的身体，让 LoRA 贴合身体的形状。",
+    "inputs": {
+      "model": {
+        "name": "模型"
+      },
+      "clip": {
+        "name": "CLIP"
+      },
+      "width": {
+        "name": "宽度"
+      },
+      "height": {
+        "name": "高度"
+      },
+      "scene": {
+        "name": "场景"
+      },
+      "negative": {
+        "name": "负面提示词"
+      },
+      "separation": {
+        "name": "分隔强度"
+      },
+      "softness": {
+        "name": "边缘柔化"
+      },
+      "batch_size": {
+        "name": "批次大小"
+      },
+      "follow_bodies": {
+        "name": "跟随身体"
+      },
+      "scan_step": {
+        "name": "检测步数"
+      },
+      "draft": {
+        "name": "草稿"
+      },
+      "segmenter": {
+        "name": "分割器"
+      },
+      "canvas": {
+        "name": "画布"
+      },
+      "caption_1": {
+        "name": "描述 1"
+      },
+      "caption_2": {
+        "name": "描述 2"
+      },
+      "caption_3": {
+        "name": "描述 3"
+      },
+      "plan_steps": {
+        "name": "规划步数"
+      },
+      "placement": {
+        "name": "定位强度"
+      },
+      "prompt_style": {
+        "name": "提示词格式"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "模型"
+      },
+      "1": {
+        "name": "正面条件"
+      },
+      "2": {
+        "name": "负面条件"
+      },
+      "3": {
+        "name": "Latent"
+      },
+      "4": {
+        "name": "遮罩"
+      },
+      "5": {
+        "name": "提示词"
+      }
+    }
+  },
+  "AUSBOSS_NODES_CastPromptSets": {
+    "display_name": "角色提示词组 🆎",
+    "description": "在一段文本里为角色画布写多张图。--- 行进入同一张图的下一部分：场景，然后是框 1、2、3。=== 行开始下一张图。一次运行生成全部图片。",
+    "inputs": {
+      "text": {
+        "name": "文本"
+      },
+      "file": {
+        "name": "文件"
+      }
+    },
+    "outputs": {
+      "0": {
+        "name": "场景"
+      },
+      "1": {
+        "name": "框 1"
+      },
+      "2": {
+        "name": "框 2"
+      },
+      "3": {
+        "name": "框 3"
+      },
+      "4": {
+        "name": "序号"
+      },
+      "5": {
+        "name": "数量"
       }
     }
   }

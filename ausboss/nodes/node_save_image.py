@@ -8,6 +8,7 @@ from pathlib import Path
 from ._execution_helpers import ignore_extra_inputs
 from ._image_hold_helpers import hold_pictures, keep_pictures, plan_destinations, settle_destinations
 from ._image_save_helpers import (
+    DEFAULT_QUALITY,
     EXISTING_POLICIES,
     FORMAT_EXTENSIONS,
     IMAGE_FORMATS,
@@ -15,6 +16,7 @@ from ._image_save_helpers import (
     encode_image,
     fill_name_tokens,
     metadata_disabled,
+    require_format,
     resolve_output_root,
     sanitize_exact_name,
     sidecar_path,
@@ -105,10 +107,28 @@ def _register_folder_route() -> None:
         return web.json_response(answer)
 
 
+def _own_prompt_only(prompt, extra_pnginfo, unique_id, number):
+    """The run's own prompt out of a prompt list, for this file's metadata. Never costs a picture."""
+    from ._prompt_sets_helpers import own_prompt
+    from ._text_lines_helpers import split_items
+    from ._text_files import read_text_file
+
+    workflow = extra_pnginfo.get("workflow") if isinstance(extra_pnginfo, dict) else None
+    try:
+        prompt, workflow = own_prompt(prompt, workflow, unique_id, number, split_items, lambda name: read_text_file(name, "Save Image"))
+    except Exception as exc:  # noqa: BLE001 - keep the whole metadata rather than lose the file
+        detail = str(exc).encode("ascii", "replace").decode("ascii")
+        print(f"[AusBoss] 保存图像：文件里保留了完整的提示词列表（{detail}）。")
+        return prompt, extra_pnginfo
+    if isinstance(extra_pnginfo, dict) and workflow is not None:
+        extra_pnginfo = {**extra_pnginfo, "workflow": workflow}
+    return prompt, extra_pnginfo
+
+
 class AusBossSaveImage:
     CATEGORY = "🆎 AusBoss/Image"
     DESCRIPTION = (
-        "Saves an IMAGE batch as PNG, lossless WebP or lossless JPEG XL, with "
+        "Saves an IMAGE batch as PNG, WebP, JPEG XL or AVIF, with "
         "the workflow embedded or deliberately left out. The name is either "
         "composed here - a prefix plus the tags you switch on (date, time, "
         "size, a collision-safe counter, a batch number) - or supplied "
@@ -122,6 +142,7 @@ class AusBossSaveImage:
         "webp",
         "jpeg xl",
         "jxl",
+        "avif",
         "exact filename",
         "caption",
         "dataset",
@@ -157,7 +178,9 @@ class AusBossSaveImage:
                             "lossless is usually smaller than png, alpha kept. "
                             "jxl lossless is the most compact; it needs the "
                             "optional pillow-jxl-plugin in ComfyUI's python and "
-                            "few browsers preview it."
+                            "few browsers preview it. webp lossy and avif lossy "
+                            "usually make much smaller files that look the same at a "
+                            "high quality; avif is usually the smallest for photos."
                         ),
                     },
                 ),
@@ -167,7 +190,7 @@ class AusBossSaveImage:
                         "default": True,
                         "tooltip": (
                             "On embeds the prompt and workflow (PNG text "
-                            "chunks; EXIF in webp and jxl), so the file drags "
+                            "chunks; EXIF in the others), so the file drags "
                             "back into ComfyUI. Off writes a clean file with no "
                             "workflow inside - for sharing or datasets."
                         ),
@@ -337,6 +360,32 @@ class AusBossSaveImage:
                         ),
                     },
                 ),
+                "prompt_number": (
+                    "INT",
+                    {
+                        "forceInput": True,
+                        "tooltip": (
+                            "Wire the number output of Text Lines or Cast Prompt "
+                            "Sets here. Each file then keeps only the prompt that "
+                            "made it, not the whole list, so dragging it back into "
+                            "ComfyUI brings back just that prompt."
+                        ),
+                    },
+                ),
+                "quality": (
+                    "INT",
+                    {
+                        "default": DEFAULT_QUALITY,
+                        "min": 1,
+                        "max": 100,
+                        "step": 1,
+                        "tooltip": (
+                            "For webp lossy and avif lossy. Higher looks better "
+                            "and makes a bigger file; 90 is hard to tell from "
+                            "the original. The lossless formats ignore it."
+                        ),
+                    },
+                ),
             },
             "hidden": {"prompt": "PROMPT", "extra_pnginfo": "EXTRA_PNGINFO", "unique_id": "UNIQUE_ID"},
         }
@@ -372,6 +421,8 @@ class AusBossSaveImage:
         step_preview=STEP_PREVIEW_DEFAULT,
         autosave=True,
         civitai_info=False,
+        prompt_number=None,
+        quality=DEFAULT_QUALITY,
         prompt=None,
         extra_pnginfo=None,
         unique_id=None,
@@ -381,6 +432,8 @@ class AusBossSaveImage:
         extension = FORMAT_EXTENSIONS[format]
         # --disable-metadata is the server owner's call and beats the widget.
         embed = save_metadata and not metadata_disabled()
+        if embed and prompt_number is not None:
+            prompt, extra_pnginfo = _own_prompt_only(prompt, extra_pnginfo, unique_id, prompt_number)
         metadata = workflow_metadata(prompt, extra_pnginfo) if embed else None
         # A linked caption wins over the legacy text box; blank means no sidecar.
         caption_value = str(caption_text) if caption_text is not None else str(caption or "")
@@ -438,7 +491,7 @@ class AusBossSaveImage:
                 settle_destinations(plan_destinations(settings, count, now, root, output_root), has_caption, output_root)
             token, previews = hold_pictures(
                 folder_paths.get_temp_directory(), images, settings,
-                lambda path, frame: encode_image(path, frame, format, metadata),
+                lambda path, frame: encode_image(path, frame, format, metadata, quality),
             )
             return {
                 "ui": {
@@ -454,6 +507,9 @@ class AusBossSaveImage:
             # the run before the first frame lands, not after.
             planned = plan_destinations(settings, count, now, root, output_root)
             actions = settle_destinations(planned, has_caption, output_root)
+            if any(action != "skip" for action in actions):
+                # Before the first folder or file is made.
+                require_format(format)
 
             saved: list[Path] = []
             saved_frames = []
@@ -461,7 +517,7 @@ class AusBossSaveImage:
                 if action == "skip":
                     continue
                 path.parent.mkdir(parents=True, exist_ok=True)
-                encode_image(path, frame, format, metadata)
+                encode_image(path, frame, format, metadata, quality)
                 if has_caption:
                     sidecar_path(path).write_text(caption_value, encoding="utf-8")
                 saved.append(path)

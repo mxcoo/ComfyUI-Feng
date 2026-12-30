@@ -222,9 +222,11 @@ class AusBossUpscale:
             return rgb(method.run(rgb(image), filename, height, width, **settings))
         # A clip goes one frame at a time into a batch made once, so its
         # frames are never held twice (a list, then its joined copy).
+        # An upscaler with a progress bar of its own is told which frame this is.
+        place = (lambda i: {"clip": (i, image.shape[0])}) if "clip" in method.uses else (lambda i: {})
         out = None
         for i in range(image.shape[0]):
-            picture = rgb(method.run(rgb(image[i:i + 1]), filename, height, width, **settings))
+            picture = rgb(method.run(rgb(image[i:i + 1]), filename, height, width, **settings, **place(i)))
             if out is None:
                 if image.shape[0] == 1:
                     return picture
@@ -251,7 +253,10 @@ class AusBossUpscale:
         # Saved by its file name (as a download names it): the one copy in a subfolder.
         base = filename.replace("\\", "/").rsplit("/", 1)[-1]
         copies = [name for name in files if name.replace("\\", "/").rsplit("/", 1)[-1] == base]
-        return (method, copies[0]) if len(copies) == 1 else None
+        if len(copies) == 1:
+            return method, copies[0]
+        # The Kandinsky files are one model, full or compressed: run the one that is here.
+        return (method, files[0]) if method.key == "kandinsky" and files else None
 
     def upscale(self, image, upscaler, scale, vae, creativity, seed, color_fix, compare=False, compare_with="",
                 video=False, unique_id=None, extra_pnginfo=None):

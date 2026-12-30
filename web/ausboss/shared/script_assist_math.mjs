@@ -5,7 +5,7 @@
 // The help card: each thing the node reads in the words, in plain words.
 export const CHEAT_SHEET = [
   { code: "@1 to @4", text: "你接进来的一张图。@1 就是图片 1。" },
-  { code: "3s:", text: "写在行首：这一刻从第 3 秒开始。没写时间的行平分剩下的时间。在时间条上拖块的左边缘会自动写这个。" },
+  { code: "3s:", text: "写在行首或行中：这之后的内容从第 3 秒开始。没写时间的行平分剩下的时间。在时间条上拖块的左边缘会自动写这个。" },
   { code: "空行", text: "切到下一个镜头。不空行就是一个长镜头。" },
   { code: "\"用引号括起来\"", text: "照原话念出来。" },
   { code: "sound:", text: "单独一行：这个片段听起来是什么样。和 Sound 框一样。" },

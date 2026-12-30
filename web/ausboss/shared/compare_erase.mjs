@@ -183,7 +183,7 @@ export function saveRequest({ pair, top, strokes, layers, name }) {
 export function savedMessage(files) {
   const names = (files ?? []).map((file) => (file?.subfolder ? `${file.subfolder}/${file.filename}` : file?.filename)).filter(Boolean);
   if (!names.length) return "已保存。";
-  return names.length > 1 ? `Saved ${names[0]}，连同 PSD 和遮罩，都在 output 目录里。` : `Saved ${names[0]} 已存到 output 目录。`;
+  return names.length > 1 ? `已将 ${names[0]} 连同 PSD 和遮罩存到 output 目录。` : `已将 ${names[0]} 存到 output 目录。`;
 }
 
 // The saved files as short links for the row under the picture, so a mix

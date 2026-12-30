@@ -14,12 +14,14 @@ import { app } from "../../../../scripts/app.js";
 import { isForeignRun } from "../shared/prompt_scope.mjs";
 import { keepKeyInField } from "../shared/canvas_passthrough.mjs";
 import { BRAND, chainCallback, keepDomWidgetWidthAuto, notifyAusbossChange } from "../shared/index.mjs";
+import { inputNumber } from "../shared/clip_rate.mjs";
 import { installNameTokens, previewName as previewTokens } from "../shared/name_tokens.mjs";
 import { hideInputsInDef, hideWidget } from "../shared/widget_visibility.mjs";
+import { makeScrubInput } from "../shared/scrub_input.mjs";
 import { ensureCardCss } from "../shared/widget_card.mjs";
 import { holdNodeMinWidth, pinVuePanelHeight } from "../shared/panel_layout.mjs";
 import {
-  FORMAT_LABELS, TAGS, namingMode, previewFolder, previewName, tagsEnabled,
+  FORMAT_LABELS, FORMAT_NOTES, TAGS, namingMode, previewFolder, previewName, tagsEnabled, usesQuality,
 } from "../shared/save_image_naming.mjs";
 
 const NODE_CLASS = "AUSBOSS_NODES_SaveImage";
@@ -33,7 +35,7 @@ const CARD_HEIGHT = 288;
 const WRAPPER_INSET = 16;
 const HIDDEN = [
   "filename_prefix", "format", "save_metadata", "exact_name", "on_existing",
-  "output_dir", "caption", "name_counter", "name_date", "name_time", "name_size", "name_batch", "autosave", "civitai_info",
+  "output_dir", "caption", "name_counter", "name_date", "name_time", "name_size", "name_batch", "autosave", "civitai_info", "quality",
 ];
 const FONT = `-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif`;
 const MONO = `ui-monospace,SFMono-Regular,Menlo,Consolas,monospace`;
@@ -47,8 +49,13 @@ function ensureCss() {
 .ausboss-save{box-sizing:border-box;width:100%;height:100%;display:flex;flex-direction:column;gap:6px;padding:8px 9px;overflow:hidden;border:1px solid rgba(0,180,170,.22);border-radius:8px;background:rgba(0,0,0,.28);font:12px/1.3 ${FONT};color:#c8dddd;pointer-events:none}
 .ausboss-save-cap{height:14px;flex:none;color:#5f7674;font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;user-select:none}
 .ausboss-save-row{display:flex;align-items:center;gap:6px;flex:none;height:26px;pointer-events:auto}
-.ausboss-save .ausboss-card-seg.ausboss-save-format{height:36px;flex:none;pointer-events:auto}
-.ausboss-save .ausboss-save-format button{font-size:12px}
+.ausboss-save .ausboss-card-seg.ausboss-save-format{height:36px;flex:1 1 0;width:auto;min-width:0;pointer-events:auto}
+.ausboss-save-formats{height:36px}
+.ausboss-save .ausboss-save-format button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0 2px;font-size:12px;line-height:1.1}
+.ausboss-save-format-note{font-size:9px;font-weight:400;opacity:.75}
+.ausboss-save-quality{flex:none;width:74px;display:flex;flex-direction:column;gap:2px;color:#8ba3a1;font-size:9.5px;line-height:1;text-align:center;user-select:none}
+.ausboss-save-quality[hidden]{display:none}
+.ausboss-save-quality.linked{opacity:.5}
 .ausboss-save-row.linked .ausboss-card-text{color:#8ba3a1;font-family:${MONO}}
 .ausboss-save-tag{flex:none;color:${BRAND};font-size:11px;padding:0 4px;user-select:none}
 .ausboss-save-preview{flex:none;padding:6px 9px;border:1px solid #2a3437;border-radius:6px;background:#0b0f10;font-family:${MONO};overflow:hidden;pointer-events:auto}
@@ -88,6 +95,10 @@ function widget(node, name) {
 function value(node, name, fallback) {
   const target = widget(node, name);
   return target ? target.value : fallback;
+}
+
+function widgetLinkDriven(node, name) {
+  return Boolean(node.inputs?.some((input) => input?.widget?.name === name && input.link != null));
 }
 
 function filenameLinked(node) {
@@ -257,22 +268,35 @@ function buildCard(node) {
   }
   root.append(chips);
 
-  // Format: the pill alone, tall enough to read as the one big choice on
-  // the card - the three names say what it is.
+  // Format: tall enough to read as the one big choice on the card. Under
+  // each name, whether it keeps every pixel or makes a small file; a small
+  // one brings its Quality box into the same row.
   const seg = el("div", "ausboss-card-seg ausboss-save-format");
   const formatButtons = new Map();
   const formatTitles = {
     png: "无损、兼容性最好。保留 alpha，还能把工作流嵌进图里，拖回 ComfyUI 即可。",
     "webp lossless": "无损，通常比 PNG 小。保留 alpha；工作流放在 EXIF 里。",
     "jxl lossless": "无损且体积小。需要 ComfyUI 的 python 里装有 pillow-jxl-plugin；浏览器和节点预览的支持有限。",
+    "webp lossy": "通常体积小得多，高「质量」下观感相同。保留 alpha；几乎到处都能打开。",
+    "avif lossy": "在观感相同的前提下，通常是照片体积最小的格式。保留 alpha；当前浏览器可打开。需要 Pillow 11.3 或更新版本。",
   };
   for (const [key, label] of Object.entries(FORMAT_LABELS)) {
-    const button = el("button", "", label);
+    const button = el("button");
+    button.append(el("span", "", label), el("span", "ausboss-save-format-note", FORMAT_NOTES[key]));
     button.type = "button"; button.title = formatTitles[key] ?? key;
     button.addEventListener("click", () => { if (setValue(node, "format", key)) { state.savedPath = null; notifyAusbossChange(); } state.refresh(); });
     seg.append(button); formatButtons.set(key, button);
   }
-  root.append(seg);
+  const formatRow = el("div", "ausboss-save-row ausboss-save-formats");
+  const qualityBox = el("div", "ausboss-save-quality");
+  const quality = makeScrubInput({
+    value: value(node, "quality", 90), min: 1, max: 100, step: 1, decimals: 0,
+    title: "数值越高画质越好，文件也越大。90 几乎看不出和原图的区别。",
+    onChange: (next) => { if (!widgetLinkDriven(node, "quality")) setValue(node, "quality", next); }, onSettle: notifyAusbossChange,
+  });
+  qualityBox.append(el("span", "", "Quality"), quality.root);
+  formatRow.append(seg, qualityBox);
+  root.append(formatRow);
 
   // Embed: what goes in the file, in one pill. Off is a clean picture; On
   // stores the prompt and workflow for drag-back; Civitai stores them too and
@@ -360,6 +384,16 @@ function buildCard(node) {
     chips.classList.toggle("off", !tagsEnabled(values));
     for (const [key, chip] of chipButtons) chip.classList.toggle("on", Boolean(values[key]));
     for (const [key, button] of formatButtons) button.classList.toggle("on", values.format === key);
+    qualityBox.hidden = !usesQuality(values.format);
+    // A connected Quality shows what comes in, and cannot be typed over.
+    const linked = widgetLinkDriven(node, "quality");
+    const incoming = inputNumber(node, "quality", values.quality);
+    qualityBox.classList.toggle("linked", linked);
+    quality.root.inert = linked;
+    quality.set(Number.isFinite(incoming) ? incoming : null);
+    if (linked && incoming == null) quality.input.value = "";
+    quality.input.placeholder = linked ? "linked" : "";
+    qualityBox.title = linked ? "质量由连接的输入提供。断开连接后可在此设置。" : "";
     const embed = !values.save_metadata ? "off" : values.civitai_info ? "civitai" : "on";
     for (const [key, button] of embedButtons) {
       button.classList.toggle("on", key === embed);

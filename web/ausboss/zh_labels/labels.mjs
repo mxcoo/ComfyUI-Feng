@@ -31,6 +31,53 @@ export const INPUT_LABELS = {
 "AUSBOSS_NODES_CalloutTile": {
 "text": "文本"
 },
+"AUSBOSS_NODES_CastCanvasMoss": {
+"model": "模型",
+"clip": "CLIP",
+"width": "宽度",
+"height": "高度",
+"scene": "场景",
+"negative": "负向",
+"separation": "隔离强度",
+"softness": "边缘柔化",
+"batch_size": "批次大小",
+"follow_bodies": "跟随身体",
+"scan_step": "扫描步数",
+"draft": "草稿",
+"segmenter": "分割器",
+"canvas": "画布",
+"caption_1": "框 1 文案",
+"caption_2": "框 2 文案",
+"caption_3": "框 3 文案",
+"unique_id": "唯一 ID"
+},
+"AUSBOSS_NODES_CastCanvasKrea2": {
+"model": "模型",
+"clip": "CLIP",
+"width": "宽度",
+"height": "高度",
+"scene": "场景",
+"negative": "负向",
+"separation": "隔离强度",
+"plan_steps": "整体规划步数",
+"placement": "放置方式",
+"softness": "边缘柔化",
+"batch_size": "批次大小",
+"follow_bodies": "跟随身体",
+"scan_step": "扫描步数",
+"draft": "草稿",
+"segmenter": "分割器",
+"prompt_style": "提示词风格",
+"canvas": "画布",
+"caption_1": "框 1 文案",
+"caption_2": "框 2 文案",
+"caption_3": "框 3 文案",
+"unique_id": "唯一 ID"
+},
+"AUSBOSS_NODES_CastPromptSets": {
+"text": "文本",
+"file": "文件"
+},
 "AUSBOSS_NODES_ColorMatch": {
 "image": "图像",
 "strength": "强度",
@@ -100,7 +147,9 @@ export const INPUT_LABELS = {
 "size": "尺寸",
 "room": "留白",
 "outline": "扩边",
-"mask_backwards": "反向遮罩"
+"mask_backwards": "反向遮罩",
+"also_redraw": "额外重绘",
+"show_shapes": "显示形状"
 },
 "AUSBOSS_NODES_FollowPaste": {
 "images": "图像批次",
@@ -255,7 +304,8 @@ export const INPUT_LABELS = {
 "seam": "接缝",
 "paste_onto": "粘贴到",
 "follow_changes": "跟随改动",
-"seamless_edges": "无缝边缘"
+"seamless_edges": "无缝边缘",
+"empty_mask": "空遮罩"
 },
 "AUSBOSS_NODES_KeepDetail": {
 "image": "图像",
@@ -276,7 +326,8 @@ export const INPUT_LABELS = {
 "extra_image": "附加图像",
 "vlm_reference": "视觉模型参考",
 "mask": "遮罩",
-"reference_curve": "参考曲线"
+"reference_curve": "参考曲线",
+"reference_size": "参考尺寸"
 },
 "AUSBOSS_NODES_Krea2OutpaintModelPatch": {
 "model": "模型",
@@ -356,7 +407,8 @@ export const INPUT_LABELS = {
 "custom_height": "自定义高度",
 "every_nth": "每隔 N 个",
 "max_frames": "最大帧数",
-"single_frame": "单帧"
+"single_frame": "单帧",
+"force_rate": "强制帧率"
 },
 "AUSBOSS_NODES_LoraLoader": {
 "model": "模型",
@@ -378,7 +430,8 @@ export const INPUT_LABELS = {
 "preview": "预览",
 "threshold": "阈值",
 "fill_holes": "填补空洞",
-"free_vram": "释放显存"
+"free_vram": "释放显存",
+"zoom_in": "放大细看"
 },
 "AUSBOSS_NODES_MaskByTouch": {
 "image": "图像",
@@ -481,6 +534,8 @@ export const INPUT_LABELS = {
 "step_preview": "步预览",
 "autosave": "自动保存",
 "civitai_info": "Civitai 信息",
+"prompt_number": "提示词编号",
+"quality": "质量",
 "prompt": "提示词",
 "extra_pnginfo": "附加 PNG 信息",
 "unique_id": "唯一 ID"
@@ -522,7 +577,8 @@ export const INPUT_LABELS = {
 "text": "文本",
 "split": "拆分",
 "remove_numbering": "去掉编号",
-"limit": "上限"
+"limit": "上限",
+"file": "文件"
 },
 "AUSBOSS_NODES_TiledUpscale": {
 "image": "图像",
@@ -648,6 +704,7 @@ export const INPUT_LABELS = {
 "clip_settings": "片段设置",
 "piece": "当前段"
 },
+"AUSBOSS_NODES_WorkflowBookmark": {},
 "AUSBOSS_NODES_WorkflowNote": {
 "note": "备注"
 },

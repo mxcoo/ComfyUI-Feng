@@ -16,7 +16,7 @@ import { gearIconSvg, openSettingsMenu, closeSettingsMenu } from "./settings_men
 import { FONT_UI, THEME } from "./theme.mjs";
 
 const CSS_ID = "ausboss-h3-gear-css";
-const TITLE = "H3 Prompt Writer 设置";
+const TITLE = "H3 提示词撰写设置";
 // The gear's width and the gap beside it, kept free at the end of the tabs.
 const CORNER_RESERVE = 30;
 
@@ -24,8 +24,8 @@ export const ASKS = [
   { key: "who", label: "找到谁出镜", hint: "换脸时若未写明谁出镜，会从首帧自动识别片段中的人物。" },
   { key: "full", label: "描述新人，含衣着", hint: "换脸时若未填写，会从参考图中提取新人的发型、面部和衣着，换装也会同步。" },
   { key: "describe", label: "描述新人", hint: "换脸时从参考图描述新人外貌。" },
-  { key: "next", label: "补全后续", hint: "After one typed line, writes what happens next. {seconds}, {first} and {count} are filled in." },
-  { key: "heard", label: "听音辨景", hint: "Writes the steady sound of the place. {lines} is filled in." },
+  { key: "next", label: "补全后续", hint: "写完一行后，续写接下来发生的事；会填入 {seconds}、{first} 和 {count}。" },
+  { key: "heard", label: "听音辨景", hint: "写出此地持续的环境声；会填入 {lines}。" },
   { key: "tidy", label: "整理台词", hint: "「整理台词」的说明，在「更多」下。" },
 ];
 
@@ -88,7 +88,7 @@ function openEditor(node, card, ask, built) {
     element.addEventListener("click", run);
     return element;
   };
-  const saveButton = button("Save", "save", () => save(area.value));
+  const saveButton = button("保存", "save", () => save(area.value));
   // Escape or a click outside over typing that is not saved, and Save over a
   // wording that drops a name the writer fills in, each say so once; the
   // second press goes ahead.
@@ -101,7 +101,7 @@ function openEditor(node, card, ask, built) {
   const showState = () => {
     leaving = false;
     saving = false;
-    saveButton.textContent = "Save";
+    saveButton.textContent = "保存";
     state.classList.toggle("warn", false);
     const words = area.value.trim() === built.trim() || !area.value.trim() ? "内置文案" : "自定义文案";
     state.textContent = area.value.length >= LONGEST_ASK ? `${words}，已达 ${LONGEST_ASK.toLocaleString()} 字符上限` : words;
@@ -157,7 +157,7 @@ function openEditor(node, card, ask, built) {
   row.append(
     button("恢复内置", "", () => { area.value = built; showState(); }),
     state, gap,
-    button("Cancel", "", close),
+    button("取消", "", close),
     saveButton,
   );
   box.append(title, hint, area, row);
@@ -186,14 +186,14 @@ export function writerGear(node, card) {
     const schema = [
       { section: "显示（当前浏览器）" },
       {
-        key: "sockets", label: "Sockets", type: "choice", options: ["使用中", "all"], default: "使用中", persist: false,
+        key: "sockets", label: "接口", type: "choice", options: ["使用中", "全部"], default: "使用中", persist: false,
         hint: rowsCanHide({ nodes2: globalThis.LiteGraph?.vueNodesMode === true, version: globalThis.__COMFYUI_FRONTEND_VERSION__ })
           ? "「使用中」只显示已用的接口和下一张可用图。"
           : "当前 ComfyUI 的 Nodes 2.0 显示全部接口。「使用中」在经典视图下生效。",
       },
       { section: "clip 上模型的提示词（保存在此节点）" },
       ...ASKS.map((ask) => ({
-        key: `ask_${ask.key}`, label: ask.label, type: "action", button: "Edit",
+        key: `ask_${ask.key}`, label: ask.label, type: "action", button: "编辑",
         hint: built ? (edited.has(ask.key) ? "自定义文案。" : "内置文案。") : "重启 ComfyUI 后可编辑。",
         onAction: () => {
           if (!built) return;
@@ -207,9 +207,9 @@ export function writerGear(node, card) {
       schema,
       anchor: gear.getBoundingClientRect(),
       title: TITLE,
-      initial: { sockets: app.extensionManager?.setting?.get?.(SHOW_ALL) ? "all" : "使用中" },
+      initial: { sockets: app.extensionManager?.setting?.get?.(SHOW_ALL) ? "全部" : "使用中" },
       onChange: (values, key) => {
-        if (key === "sockets") app.extensionManager?.setting?.set?.(SHOW_ALL, values.sockets === "all");
+        if (key === "sockets") app.extensionManager?.setting?.set?.(SHOW_ALL, values.sockets === "全部");
         else if (key === null) reset();
       },
     });
@@ -225,7 +225,7 @@ export function writerGear(node, card) {
     if (editedAsks(card.values().model_asks).size) {
       card.setWidget("model_asks", "");
       card.refresh();
-      showToast({ summary: "H3 Prompt Writer", detail: "模型文案已恢复内置。Ctrl+Z 可撤销还原。" });
+      showToast({ summary: "H3 提示词撰写", detail: "模型文案已恢复内置。Ctrl+Z 可撤销还原。" });
     }
     closeSettingsMenu();
     await open();

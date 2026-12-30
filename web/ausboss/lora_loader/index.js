@@ -146,7 +146,7 @@ const SETTINGS_SCHEMA = [
     // never become the stored default: new nodes always start unified. (An
     // absorb can flip a node whose imported rows patch model and CLIP
     // differently; that flip stays on that node.)
-    key: "separate_strengths", label: "分离 model / CLIP 强度",
+    key: "separate_strengths", label: "分离模型 / CLIP 强度",
     type: "toggle", default: false, persist: false,
     hint: "此节点每行显示两个强度框。新节点默认"
       + "统一。",
@@ -212,7 +212,7 @@ const SETTINGS_SCHEMA = [
   {
     key: "name_scrub", label: "名称上拖拽调强度", type: "toggle",
     default: true,
-    hint: "在行名称上左右拖拽改变其 model 强度——"
+    hint: "在行名称上左右拖拽改变其模型强度——"
       + "强度条跟随移动。普通点击仍打开选择器。",
   },
   {
@@ -986,12 +986,12 @@ function strengthBox(state, index, key) {
   }
   input.value = state.rows[index][key].toFixed(2);
   input.dataset.baseTitle = (key === "strength"
-    ? "model 强度。左右拖拽调节，点击输入，方向键步进。Shift = 微调。"
+    ? "模型强度。左右拖拽调节，点击输入，方向键步进。Shift = 微调。"
     : "CLIP 强度。左右拖拽调节，点击输入，方向键步进。Shift = 微调。");
   input.readOnly = true;
   input.dataset.ausbossStrength = key;
   // A short name; the tooltip above stays as the longer description.
-  input.setAttribute("aria-label", key === "strength" ? "model 强度" : "CLIP 强度");
+  input.setAttribute("aria-label", key === "strength" ? "模型强度" : "CLIP 强度");
   input.__ausbossRead = () => {
     const entry = linkedEntry(state, index);
     if (entry) return sourceValue(entry)?.toFixed(2) ?? "link";
@@ -2646,7 +2646,7 @@ function decorateRows(state) {
     const notes = [row.name];
     if (showBars) {
       button.style.background = strengthBarBackground(shown[index].strength, scale);
-      notes.push(`model 强度 ${shown[index].strength.toFixed(2)}; `
+      notes.push(`模型强度 ${shown[index].strength.toFixed(2)}; `
         + `条范围 ±${scale.toFixed(2)}`);
     } else {
       button.style.background = "";
@@ -2845,7 +2845,7 @@ async function runImportChain(state) {
     missing,
     ambiguous,
   }) + (separated
-    ? " 导入的行分别 patch model 和 CLIP，因此此节点"
+    ? " 导入的行分别修改模型和 CLIP，因此此节点"
       + "现在显示两个强度框。"
     : ""));
 }
@@ -2859,8 +2859,8 @@ function openSettings(state, anchor) {
       key: "_import_chain",
       label: "吸收链路 LoRA",
       type: "action",
-      button: "Absorb",
-      hint: "拉取接入此节点 model 链路的每个 LoRA 加载器——"
+      button: "吸收",
+      hint: "拉取接入此节点模型链路的每个 LoRA 加载器——"
         + "上游和下游——进此堆叠，并绕过那些节点；"
         + "计算结果保持不变。",
       onAction: () => {

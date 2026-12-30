@@ -466,7 +466,7 @@ export function openSettingsMenu({ scope, schema, anchor, title, onChange, initi
   renderRows();
 
   const foot = el("div", "ausboss-set-foot");
-  const reset = el("button", "ausboss-set-btn", "Reset");
+  const reset = el("button", "ausboss-set-btn", "重置");
   reset.type = "button";
   reset.title = "恢复这个节点类型的默认值";
   reset.addEventListener("click", () => {
@@ -482,7 +482,7 @@ export function openSettingsMenu({ scope, schema, anchor, title, onChange, initi
     renderRows();
     onChange?.(values, null);
   });
-  const done = el("button", "ausboss-set-btn primary", "Done");
+  const done = el("button", "ausboss-set-btn primary", "完成");
   done.type = "button";
   done.addEventListener("click", () => closeSettingsMenu());
   foot.append(reset, done);

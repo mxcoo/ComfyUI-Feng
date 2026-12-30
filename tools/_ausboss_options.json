@@ -176,6 +176,18 @@
     "right person": "右侧人物",
     "sdpose_wholebody_fp16.safetensors": "SDPose 全身 fp16",
     "strong": "强",
-    "swap the face": "交换人脸"
+    "swap the face": "交换人脸",
+    "--- line": "--- 分隔",
+    "17n+5": "17n+5",
+    "SAM 3.1": "SAM 3.1",
+    "YOLO": "YOLO",
+    "avif lossy": "avif 有损",
+    "bbox tags": "bbox 标签",
+    "full": "完整",
+    "paste all": "全部粘贴",
+    "small": "精简",
+    "swap the face and hair": "交换人脸和头发",
+    "webp lossy": "webp 有损",
+    "words": "文字描述"
   }
 }

@@ -4,8 +4,8 @@
 （升级 SOP + 回归清单 + 排错）。讲原理的正文在 [10-ausboss-port.md](10-ausboss-port.md)，
 这里只记事实与操作。
 
-> 一句话现状：本包移植的是上游 `ComfyUI-AusBoss`，当前对齐 **v2.33.1（commit `696527d5f365`）**，
-> 69 个节点、界面与文档全中文、后端报错/日志全中文；下拉框**取值**保持英文（理由见第 6 条）。
+> 一句话现状：本包移植的是上游 `ComfyUI-AusBoss`，当前对齐 **v2.37.2（commit `d4c6ca5650eadb`）**，
+> 73 个节点、界面与文档全中文、后端报错/日志全中文；下拉框**取值**保持英文（理由见第 6 条）。
 
 ---
 
@@ -24,6 +24,7 @@
 | 2.29.0 | v2.29.0 | `c020e53` | 2026-11-27 | 176 个提交 / 236 文件：新增 7 个节点（抠图、胶片颗粒、图像工具箱、保留细节、暂停取景、照片相机、强度曲线）、上游自带 i18n 表、Check layout、Load Audio 的 Clean up、LoRA 的 curve 输入、H3 的「整理台词」 | 见本文件所在提交 |
 | 2.30.0 | v2.30.0 | `77a3fe1` | 2026-11-28 | 64 个提交 / 63 文件：节点数不变（62），H3 提示词撰写新增齿轮菜单（插槽范围 + 四项模型提问可改）、点选取遮罩支持 RMBG-3.0、遮罩精修加「细节范围 / 修正阈值」、撤销把节点面上的拖动当独立一步 | 见本文件所在提交 |
 | 2.33.1 | v2.33.1 | `696527d5f365` | 2026-12-16 | 131 个提交 / 183 文件 / +19713-469：新增 7 个节点（Follow Crop / Follow Paste / Follow Video Latent / H3 Upscale Latent / Upscale / Video ControlNet / Video Pieces），Stitch Inpaint 的无缝边缘与光晕修复不再依赖 OpenCV/pymatting，新增 14 个后端 helper、7 个前端模块、17 篇帮助文档 | 见本文件所在提交 |
+| 2.37.2 | v2.37.2 | `d4c6ca5650eadb` | 2026-12-27 | 92 个提交 / 167 文件 / +13244−709：新增 4 个节点（Cast Canvas · Krea 2 / Cast Canvas · MOSS-Image / Cast Prompt Sets / Workflow Bookmark）与 10 个后端 helper、6 个前端模块、4 篇帮助文档；Cast Canvas 仅 SAM 3.1、支持多格/拼贴，LaMa 按纯数字读取模型，Save Video 列表输出不覆盖，Follow Crop 空遮罩不中断，H3 Prompt Writer 时间/台词修复，Workflow Switches 复制粘贴修复，Kandinsky 放大提速与进度条 | 见本文件所在提交 |
 
 两个提交之间的完整差异（`git diff --stat 6008d31..431941f`）：
 
@@ -37,12 +38,12 @@
 
 ### 1.1 与上游的等价性
 
-忽略「字符串内容」后的 AST 比对结论（`ausboss/nodes/` 下 52 个 `node_*.py`、121 个 py 文件）：
+忽略「字符串内容」后的 AST 比对结论（`ausboss/nodes/` 下 61 个 `node_*.py`、153 个 py 文件）：
 
 | 结论 | 数值 |
 | --- | --- |
-| 上游节点文件 | 52 个 `node_*.py`，注册出 62 个节点（121 个 py 文件） |
-| 我们的节点文件 | 52 个 `node_*.py`，注册出 62 个节点（文件集完全一致，无缺无多） |
+| 上游节点文件 | 61 个 `node_*.py`，注册出 73 个节点（153 个 py 文件） |
+| 我们的节点文件 | 61 个 `node_*.py`，注册出 73 个节点（文件集完全一致，无缺无多） |
 | 逻辑结构不同的文件 | 3 个，均为有意修改：`_frontend_cache.py`（插件目录 + `web/ausboss`）、`_media_helpers.py`（版本改读 `_version.py`）、`_single_copy.py`（不依赖 pyproject 判断重复安装） |
 | f-string 插值表达式 | 与上游一致（唯一例外是重写过的 `_single_copy.py`） |
 
@@ -90,7 +91,7 @@ PY
 
 ---
 
-## 2. 过程记录（2026-11-12 起的四轮同步）
+## 2. 过程记录（2026-11-12 起的五轮同步）
 
 顺序就是实际执行顺序，每步留下「为什么这么做」，方便日后判断哪些是关节、哪些可以重来。
 
@@ -132,7 +133,7 @@ PY
 - **逐个 id 判重后写入**：用户另外装了独立 AusBoss 时以独立那份为准（它还有自己的前端与路由）；
   用 `if id in ...: continue` 而不是清空重建，保证函数可重入；
 - 冷环境（`tools/check_*.py` 里没有注册表）静默返回；
-- 成功后打印 `[Feng] 并入 AusBoss 节点 62 个（本包共 62 个）`。
+- 成功后打印 `[Feng] 并入 AusBoss 节点 73 个（本包共 73 个）`。
 
 这条路径在沙箱里用「伪造 `nodes` 注册表 + 伪造 `comfy_api` + 真正 exec `__init__.py`」验证过
 （`tools/check_ausboss.py` 的加载检查就是照这个思路做的）。
@@ -352,6 +353,49 @@ HEAD（`aaf3ae6`）后面还挂 8 个未发版提交，**这次只跟 tag**，�
 `check_ausboss_upstream.py /tmp/up2 v2.30.0` 报「节点文件集一致 123 个 py、结构差异只在预期的文件里
 （`_frontend_cache.py`、`_media_helpers.py`、`_single_copy.py`）、f-string 插值表达式与上游一致」。
 
+### 2.11 第五轮：对齐 v2.37.2（2026-12-30）
+
+上游从 `696527d5f365`（2.33.1）走到 `v2.37.2`（`d4c6ca5650eadb`，2026-12-27）累计 **92 个提交、167 个文件、+13244/−709**：
+
+- 节点 69 → **73**（`node_*.py` 58 → 61，py 文件 143 → 153），新增 4 个节点：
+  Cast Canvas · Krea 2、Cast Canvas · MOSS-Image、Cast Prompt Sets、Workflow Bookmark；
+  上游前端模块 185 → **191**（本包加上 `zh_labels` 的 2 个共 193 个文件），
+  顶层帮助文档 69 → **73** 篇，`/ausboss/*` 路由 23 → **29** 条。
+- 行为变化（详见上游 CHANGELOG）：Workflow Bookmark 再按一键返回原视图；
+  Cast Canvas 去掉 YOLO 只保留 SAM 3.1，MOSS-Image 支持单图/多格/拼贴与画框标签；
+  LaMa Inpaint 按纯数字读取模型文件；Save Video 列表输出各自编号不覆盖；
+  Follow Crop 全空遮罩不再中断；H3 Prompt Writer 时间/台词修复；Workflow Switches 复制粘贴修复；
+  Upscale 的 Kandinsky 路径提速并带进度；另有多种遮罩与提示词修复。
+
+这一轮的步骤与踩到的坑：
+
+1. **只跟最新 tag**：拉 `v2.37.2` 后按三方合并更新 `nodes/` 与 `js/`；新增 20 个文件
+   （10 个 Python：`_cast_bodies.py`、`_cast_layout.py`、`_cast_loras.py`、`_cast_regions.py`、
+   `_cast_results.py`、`_prompt_sets_helpers.py`、`_text_files.py`、`node_cast_canvas.py`、
+   `node_cast_prompt_sets.py`、`node_workflow_bookmark.py`；6 个前端模块 + 4 篇文档；无删除）。
+   5 个 Python 文件有冲突（`_color_helpers.py`、`_follow_crop_helpers.py`、`_image_save_helpers.py`、
+   `_lama_helpers.py`、`node_inpaint_crop_stitch.py`），全部取上游逻辑并保留中文措辞；
+   `_resize_helpers.py` 合并后多出一段重复的遮罩类型检查，导致结构与上游不一致，已按上游删掉。
+2. **前端合并**：新文件补 `../../../../scripts/` import 深度；合并后的
+   `web/ausboss/shared/script_assist_math.mjs:10` 有未转义双引号（`{ code: ""用引号括起来"" ... }`），
+   已改成转义引号。
+3. **节点数据与汉化**：`ausboss_zh_extract.py` 抽出 73 节点 / 569 输入 / 325 下拉选项 / 555 提示；
+   新节点与新增项补中文后 build，最终 `nodes.json` 73 节点、10 分类、pack_version 2.37.2。
+4. **文档**：21 篇有变动或新增（17 篇修改 + 4 篇新增）。旧中文沿用并按英文 diff 增补，
+   新 4 篇全译（Cast Canvas Krea 2 / MOSS-Image、Cast Prompt Sets、Workflow Bookmark）；
+   逐篇做结构 parity（标题/代码块/列表/表格行/反引号内联）核对，0 问题。
+5. **前端与后端字符串**：JS `extract` 生成 668 条候选，人工筛掉 CSS/枚举/属性键后回填 200 条；
+   单字标签与模板串前缀（`Saved ...`、`Shortcut "..."` 等）不在提取器范围，逐处手改；
+   后端 `messages` 183 条英文清零，`templates` 155 条仅余自映射 `[AusBoss] ⟦0⟧`。
+6. **版本号三处一致**：`ausboss/_version.py` 的 `PACK_VERSION=2.37.2`、`UPSTREAM_COMMIT=d4c6ca5650eadb`；
+   `web/ausboss/shared/index.mjs` 的 `AUSBOSS_JS_VERSION=2.37.2`；`ausboss/zh/nodes.json` 的 `pack_version=2.37.2`。
+
+校验：`check_ausboss.py` 全绿（编译 157 个 Python 文件、加载 73 节点、中文覆盖 73 节点输入与选项、
+前端 193 文件、帮助 73 篇、版本 2.37.2、153 文件无 f-string 双花括号、汉化层行为通过）；
+`check_all.py` 通过（沙箱无 ComfyUI，`check_load.py` 跳过）；
+`check_ausboss_upstream.py /tmp/up v2.37.2` 报节点文件集一致（153 py）、结构差异只在
+`_frontend_cache.py`/`_media_helpers.py`/`_single_copy.py`、f-string 插值与上游一致。
+
 ---
 
 ## 3. 升级 SOP（上游发新版时照着做）
@@ -425,21 +469,21 @@ grep -rnE "(===|!==|\.includes\(|setValue\()[^;]*['\"][^'\"]*[\x{4e00}-\x{9fff}]
 
 ---
 
-## 5. 排错：界面上看不到这 62 个节点
+## 5. 排错：界面上看不到这 73 个节点
 
 按顺序查，别跳步：
 
-1. **本机是不是旧代码** —— `git log --oneline -1` 要看得到移植提交；`ausboss\nodes\*.py` 应为 121 个。
+1. **本机是不是旧代码** —— `git log --oneline -1` 要看得到移植提交；`ausboss\nodes\*.py` 应为 153 个。
 2. **有没有重启 ComfyUI** —— 这是新增 Python 包，`Ctrl+F5` 不够，必须重启进程。
-3. **启动日志里有没有这一行** —— `[Feng] 并入 AusBoss 节点 62 个（本包共 62 个）`。
+3. **启动日志里有没有这一行** —— `[Feng] 并入 AusBoss 节点 73 个（本包共 73 个）`。
    没有就说明 `ausboss/` 导入失败，往上找 `Traceback`；常见是某个上游模块缺 `av` / `cv2`，
    那种情况只会少几个节点，不会全没。
 4. **不启动 ComfyUI 直接问工具** —— `python tools\check_ausboss.py`，它会明确报
-   「加载 62 个节点」还是 `failed_modules: [...]`。
+   「加载 73 个节点」还是 `failed_modules: [...]`。
 5. **节点在界面哪儿** —— 节点面板分类 `🆎 AusBoss/…`；搜索框输入 `🆎`、`ausboss` 或中文名都能命中
    （中文名同时追加进了 `SEARCH_ALIASES`）。
 6. **用户另外装了独立 AusBoss** —— 我们的桥会让位给独立那份（同一 id 不覆盖），此时界面上的
-   62 个节点来自独立安装，中文界面由独立安装自己的 locale 决定。
+   73 个节点来自独立安装，中文界面由独立安装自己的 locale 决定。
 
 ---
 
@@ -465,6 +509,6 @@ grep -rnE "(===|!==|\.includes\(|setValue\()[^;]*['\"][^'\"]*[\x{4e00}-\x{9fff}]
 - **`ausboss/assets/`（18M readme gif）与 `tests/`（4.8M）没有搬**：不参与运行，
   需要时从上游单独取。
 - **`ausboss/locales/zh/nodeDefs.json`**（上游自带 61 条中文）保留在包里作参考，
-  **不参与**本包的汉化生成（我们自己覆盖 62 个节点的 449 个输入、282 个下拉选项，比上游更全）。
+  **不参与**本包的汉化生成（我们自己覆盖 73 个节点的 569 个输入、325 个下拉选项，比上游更全）。
 - **沙箱没有 ComfyUI，也没有浏览器**：`check_load.py` 在沙箱会跳过；节点的实际渲染
   （中文标签是否贴到 socket 上、帮助卡是否展开正常）必须在真机浏览器里确认。

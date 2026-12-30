@@ -52,11 +52,16 @@ function translateVhsLoadVideo(widgets, context = {}) {
   // the source fps there is no honest conversion, so the trim stays at the
   // default and the preview says to check it — a silently wrong trim would
   // look like data loss.
+  // With a forced rate the skipped frames are counted at that rate.
+  const forceRate = toNumber(widgets.force_rate);
+  if (forceRate !== null && forceRate > 0) out.force_rate = clamp(forceRate, 0, 1000);
   const skip = toNumber(widgets.skip_first_frames);
   if (skip !== null && skip > 0) {
-    const fps = toNumber(context.fps);
+    const fps = out.force_rate ?? toNumber(context.fps);
     if (fps !== null && fps > 0) {
-      out.start_seconds = Math.round((skip / fps) * 100) / 100;
+      // Whole microseconds, not hundredths: 5 frames at 24 fps is 0.2083 s,
+      // and 0.21 would start on frame 6.
+      out.start_seconds = Math.round((skip / fps) * 1e6) / 1e6;
     } else {
       flags.push(
         `检查裁剪：skip_first_frames=${Math.round(skip)} 需要源 fps ` +
@@ -65,13 +70,6 @@ function translateVhsLoadVideo(widgets, context = {}) {
     }
   }
 
-  const forceRate = toNumber(widgets.force_rate);
-  if (forceRate !== null && forceRate > 0) {
-    flags.push(
-      `force_rate=${forceRate} 已丢弃——Load Video 🆎 保留源帧率 ` +
-        "（改用 every_nth 抽帧）"
-    );
-  }
   if (typeof widgets.force_size === "string" && widgets.force_size !== "Disabled") {
     flags.push(`force_size="${widgets.force_size}" 已丢弃——请用 custom_width/custom_height`);
   }

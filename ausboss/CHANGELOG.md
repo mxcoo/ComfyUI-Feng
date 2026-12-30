@@ -2,6 +2,241 @@
 
 All notable changes to ComfyUI-AusBoss are documented here.
 
+## 2.37.2 - 2026-12-27
+
+- **Workflow Bookmark 🆎 goes back to exactly where you were.** Pressing a
+  bookmark's key again and again could move the view a little down and up
+  instead of going back, and quick presses lost the place you came from. Each
+  second press now returns to that view, however fast you press.
+- **Cast Canvas finds people with SAM 3.1 only.** The YOLO choice is gone,
+  because the package it used runs any code hidden in the model file it
+  opens. Workflows saved with YOLO still run, with SAM 3.1. Without the
+  SAM 3.1 file the node uses your boxes.
+
+## 2.37.1 - 2026-12-26
+
+- **LaMa Inpaint 🆎 reads its model file as plain numbers.** Nothing else in
+  the file is opened, so nothing in it can run. The same two files work and
+  the pictures are the same.
+
+## 2.37.0 - 2026-12-25
+
+- **Save Video keeps every clip when it gets a list.** Clips made in one run
+  from a list, such as Text Lines or Image Folder, were written over each
+  other into one broken file. Each now gets its own number.
+- **Follow Crop 🆎 no longer stops the run when the mask is empty in every
+  frame.** It now gives the video back as it is, with a new found output
+  that is off, so a Switch can skip the redraw. A face pass run on every
+  piece of a long clip used to fail the whole run on the first piece where
+  no face showed (a back view, or a cartoon face the face finder missed).
+- **H3 Prompt Writer 🆎: a swap with new sound no longer repeats your line.**
+  When the video has someone talking, a swap lines each typed line up with
+  where the video talks, and stops with a plain message when the video has
+  more spoken parts than you typed lines. Before, one typed line in a clip
+  with three sentences was repeated by H3 across all three, and the prompt
+  also said that no other words are spoken.
+- **H3 Prompt Writer 🆎 reads a time anywhere in your text.** A scene typed
+  as one paragraph, such as `0s: @2 says "I love the Smiths." 2s: @1 says
+  "Sorry?"`, now gets each line at its own second, said by the right
+  person. Before, only a time at the start of a line counted, so every line
+  after the first reached H3 as plain text and was never spoken, and a
+  sentence typed before `0s:` was also given that time. Numbers that are
+  not times, like "the 2s cooldown" or "a 1990s car", and anything in
+  quotes stay as typed.
+- **H3 Prompt Writer: "The background is a beach." is about the place again.**
+  In a swap it was read as the person to replace. It now goes into the
+  prompt as you typed it.
+- **Mask by Touch says what is lit when Invert is on.** The line under the
+  picture still named your pick, as if she were the part being changed. It
+  now says "everything else".
+- **Mask by Touch keeps a name you type twice only once.** It used to add a
+  second chip that did nothing.
+- **Seed: Use last run no longer stays grey after a run.** It could miss the
+  seed when the run finished very quickly, or when the picture came from an
+  earlier run with the same seed.
+- **Workflow Note shows the numbers of numbered steps, and the dots of
+  lists.** They were hidden on the canvas.
+- **Upscale with Kandinsky is faster on small pictures and clips.** A result up
+  to 2 megapixels goes through in one piece instead of overlapping tiles. A
+  5 second 832 x 480 clip at 2x took 67 seconds instead of 78 on an RTX 5090.
+- **The Kandinsky progress bar moves.** It stayed at 0% until the whole clip was
+  done.
+- **Cast Canvas · MOSS-Image can make comic pages and collages.** Under
+  **Canvas**, pick Single, Multi panel or Collage. Before, the node always told
+  the model it was a single picture. You can also set the medium (such as
+  poster) and the main colors, and give a box its own tags and colors from its
+  **⋯** menu. A canvas that uses none of these sends the same prompt as before.
+
+## 2.36.1 - 2026-12-25
+
+- **Upscale with Kandinsky works again on ComfyUI 0.50.** Since that update
+  every picture and video came out black.
+- **Upscale runs ComfyUI's own Kandinsky file.** That is
+  `Kandinsky-ImageSR-2.0-INT8-ConvRot.safetensors`, the one ComfyUI's template
+  downloads. It is half the size and looks the same. A workflow saved with
+  the full file runs with this one too, and the other way round. The list used to
+  show it, then the run stopped with an error. Kandinsky ImageSR 2.0 Flash is
+  no longer listed, since Upscale can't run it.
+- **Workflow Switches keep working when you copy them into another workflow.**
+  Since a recent ComfyUI update a pasted switch still pointed at the old node
+  numbers, so it went grey, or changed an unrelated node that had the number.
+  It now follows its own nodes, also inside a pasted subgraph box. A card
+  copied without its nodes finds the matching node in the new workflow, or
+  lets go. Callout links follow too, and pasted Workflow Bookmarks get a free
+  key again.
+- **Mask by Touch names what you typed under the picture.** After typing a
+  name such as "woman", the line there said "the thing under your paint",
+  though nothing was painted. It now says "every woman", like the chip below
+  it, or "5 × bird" when it found five.
+
+## 2.36.0 - 2026-12-23
+
+- **Color Match handles long clips without filling your memory.** It worked on
+  the whole clip at once: `lab` on 749 frames of 848 x 480 needed about 27 GB
+  on top of the clip and could freeze a 32 GB computer. It now works on 8
+  frames at a time, for every method. The result is the same, except on black
+  and white footage: `lab` used to put coloured specks on it and no longer
+  does.
+- **Stitch Inpaint can paste the whole edit when you masked nothing.** It used
+  to throw the edit away and give your picture back. A new node has **Empty
+  mask** on **paste all**; **keep** is the old behaviour, and saved
+  workflows and API prompts keep it.
+- **Stitch Inpaint handles long clips without filling your memory.** With the
+  classic seam it now works on 8 frames at a time. The result is the same.
+- **Save Image can make much smaller files.** Two new formats, a smaller WebP
+  and AVIF, come with a **Quality** setting. Both keep transparency and the
+  workflow. AVIF needs Pillow 11.3 or newer.
+- **Load Video can load any video at the frame rate you set.** Type a number
+  in **Frame rate**, such as 24, and the clip comes out at that rate and
+  still plays at real speed. Empty keeps the file's own rate. **Replace with
+  AusBoss nodes** now carries this setting over too.
+- **A wired frame rate on Video Crop + Rotate + Pad gives the frames the panel
+  shows.** The clip could start one frame early, the arrow keys on the end
+  handle could jump the wrong way, and a file with uneven frame times lost the
+  end of its last frame.
+- **Moving the start of a whole video keeps the end open.** It used to turn the
+  length into a fixed number of frames, so the start could stick near zero.
+- **Clicking a trim handle no longer changes the clip.** Only a drag does.
+- **Fix edge halo treats every frame of a clip on its own.** One frame with a
+  soft edge used to change how the others were fixed.
+- **Replace with AusBoss nodes keeps the exact start of a video.** The skipped
+  frames were rounded to hundredths of a second, which could skip one more.
+- **The nodes can be translated into more languages.** The words on the node
+  faces were wired to Chinese only. A new language is now two files of words
+  and one line; `docs/adding_a_language.md` shows how.
+
+## 2.35.0 - 2026-12-23
+
+- **Cast Canvas runs on the newest ComfyUI again.** On ComfyUI's development
+  version it stopped with "'Qwen2Tokenizer' object has no attribute
+  'convert_ids_to_tokens'". Both versions of the node are fixed.
+- **LaMa Inpaint works on PyTorch 2.16.** That version dropped the function the
+  node opened its model with. The same model file still works, and the results
+  are the same.
+- **Text Lines and Cast Prompt Sets refuse a file name that is not on their
+  list before looking for it.** A made-up network address no longer makes the
+  server reach out to it.
+- **Cast Canvas sends its body outlines only to the browser that queued the
+  run.** Every open browser on the same ComfyUI used to get them.
+- **Image Crop + Rotate + Pad gives your picture from before the MaskEditor
+  paint.** The new `unpainted` output is the clean picture, turned, cropped,
+  padded and resized like `image`, so it can sit beside the edited result.
+- **A new Crop For Inpaint sends the model a 1 MP picture.** A small mask,
+  such as lips, was sent at its own few pixels and often came back with jagged
+  edges. **Target** now starts at 1 instead of 0. Saved workflows and API
+  prompts keep the size they had.
+- **Crop For Inpaint says when the model got a very small picture.** With
+  Target at 0, the card shows the size after a run and points at **Target**.
+- **Mask by Name can zoom in for small things.** Turn on **More → Zoom in** for
+  lips and the like: it finds the thing, then looks again up close, and the
+  outline comes back smoother and closer to the real edge. Off by default.
+- **Mask by Name shows the word it searched for when Find is wired.** The box
+  kept showing the word typed before the wire went in.
+- **A wired row on a card is readable.** It was dimmed twice, so its value was
+  almost gone.
+- **Mask by Name's help says how to get both lips.** Type "upper lip, lower
+  lip": "lips" alone often finds only one.
+- **Krea 2 can follow a pose.** Krea 2 Encode has a new **Reference size**: pick
+  `full` for a pose skeleton, so the result lines up with it. `small` is the
+  default and works as before.
+- **Krea 2 Outpaint Model Patch works without a stitcher.** Leave it unwired and
+  the reference covers the whole canvas, which is what a pose LoRA needs.
+
+## 2.34.0 - 2026-12-21
+
+- **New node: Cast Canvas, for pictures with several characters, each from
+  its own LoRA.** Draw a box for each person on the node, write who they are,
+  and pick their LoRA. Each LoRA only changes its own person, and a few steps
+  in the node finds each body and follows its shape. Two versions: one for
+  MOSS-Image and one for Krea 2. Boxes can also hold an object or written
+  text, and LoRAs for the whole picture can stay outside the boxes.
+- **New node: Cast Prompt Sets, to write many Cast Canvas pictures in one
+  text.** A `---` line moves to the next box, a `===` line to the next
+  picture, and one run makes them all.
+- **Save Image can keep only each picture's own prompt.** Wire the `number`
+  output of Text Lines or Cast Prompt Sets to the new `prompt_number` input,
+  and a picture dragged back into ComfyUI brings back its own prompt, not the
+  whole list.
+- **Text Lines can split at `---` lines.** The new **--- line** choice keeps
+  a prompt with empty lines in it together.
+- **Text Lines can read its lines from a text file.** Put a `.txt` file in
+  ComfyUI's `input` folder and pick it in the new **File** choice; it is
+  read again whenever it changes.
+- **Mask by Name is about three times faster on a clip.** A clip is
+  searched without SAM 3's edge passes, which read the area around every
+  match again in every frame. On a 4.5 s clip the lips, eyes and eyebrows
+  took 16 s instead of 53 s, and the masks came out the same. One picture
+  still gets the passes.
+- **H3 Prompt Writer's picture description no longer copies the photo's
+  pose.** When the small picture model describes the new person, what the
+  photo caught in the moment (hands on the cheeks, a smile, parted lips,
+  where the eyes look) is left out, so the new person does not copy it.
+  With **swap the face**, the description also leaves out the hair, so
+  the clip keeps its own. A description no longer ends on a loose word
+  such as "wearing".
+- **A switch row now updates a node's preview switch.** When a Workflow
+  Switches row turns a node's preview on or off, the switch on that node
+  follows it and shows the picture.
+- **H3 Prompt Writer can swap the face and the hair.** The new video job
+  **swap the face and hair** also brings the hair from your picture: its
+  colour, length and style. **swap the face** still keeps the clip's hair.
+  Mask the hair as well as the face, or the old hair stays.
+- **Follow Crop 🆎 no longer shows a model a second copy of the face.**
+  On a close-up the square reached past the picture's edge and was filled
+  with a mirror of the clip, so a face swap saw the old face again there
+  and drew the old person. The square is now pushed back inside the
+  picture where it fits, and filled with the edge's own colour where it
+  does not.
+- **Follow Crop 🆎 hides a big face as well as a small one.** The blur
+  that hides the old face now grows with the face, so a close-up no longer
+  stays recognisable through it.
+- **Follow Crop 🆎 can show a model how the mouth and eyes move.** The new
+  **show_shapes** input takes a mask of the lips and eyes and draws them
+  as plain white shapes on the hidden output. A face swap then follows the
+  clip's eating, talking and blinking, and still sees nothing else of the
+  old face.
+- **Follow Crop 🆎 can redraw more than it follows.** The new
+  **also_redraw** input takes a second mask, such as the hair around a
+  face. The square keeps following the first mask, so long hair does not
+  blow it up.
+- **New node: Workflow Bookmark 🆎.** Mark spots in a workflow and jump to them
+  with a shortcut key, without leaving the open workflow tab. Click the key
+  badge to record a key (top row, number pad or combo), pick **Here** for a
+  zoom level clear of the top bar and sidebar or **Group** to fit the whole
+  group on screen, and press the same key again to bounce back to your previous
+  view. Bookmarks also appear sorted by key in the top bar and on the
+  right-click menu, work in both Classic and Nodes 2.0, and stay inside the
+  active tab across multiple open workflows.
+- **Workflow Note 🆎 holds a whole user manual.** The how-to text now takes
+  up to 200,000 characters instead of 20,000. Saving a longer text used to
+  cut off everything past the limit without a word; the editor now says how
+  far over it is and keeps your text.
+- **Video Crop + Rotate + Pad (Clip) 🆎: Frames for has an H3 (17n+5)
+  choice.** MiniMax H3 only makes clips of 124, 141 ... 226 frames, so a clip
+  of any other length came back with its last frames untouched; in a face
+  swap those frames kept the old face. With H3 picked, the clip is trimmed
+  to the length H3 makes (at most 0.7 s off the end), along with its sound.
+
 ## 2.33.1 - 2026-12-16
 
 - **The pack's tests no longer need pymatting.** One Stitch Inpaint test

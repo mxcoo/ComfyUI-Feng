@@ -311,8 +311,6 @@ def apply_resize(
 
     output = resample_batch(image, resize_w, resize_h, interpolation)
     if mask is not None:
-        if not isinstance(mask, torch.Tensor) or mask.ndim != 3:
-            raise ValueError("Image Resize 需要 BHW 格式的 MASK。")
         mask = mask.float()
         if (int(mask.shape[2]), int(mask.shape[1])) != (resize_w, resize_h):
             mask = resample_batch(mask.unsqueeze(-1), resize_w, resize_h, interpolation)

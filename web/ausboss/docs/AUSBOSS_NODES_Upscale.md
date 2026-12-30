@@ -11,7 +11,7 @@
 **放大器** 列表显示已安装的内容，每个模型文件一条目：
 
 - **SeedVR2**：`models/diffusion_models` 中文件名包含 `seedvr2` 的文件，例如 `seedvr2_3b_int8_convrot.safetensors`，以及它在 `models/vae` 中的 VAE `seedvr2_ema_vae_fp16.safetensors`。它清理模糊、噪点和块状压缩，并保持图片的色彩。需要 ComfyUI 0.28.0 或更新版本。从 [Comfy-Org/SeedVR2](https://huggingface.co/Comfy-Org/SeedVR2/tree/main/diffusion_models) 获取文件。为其他节点包制作的 SeedVR2 文件（`seedvr2_ema_...`）也可工作，只要同一文件夹内有一个 ComfyUI SeedVR2 文件。
-- **Kandinsky SR**：`models/diffusion_models` 中的 Kandinsky ImageSR 2.0 transformer 文件。官方文件是 [kandinskylab/Kandinsky-ImageSR-2.0](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0) 的 `transformer/diffusion_pytorch_model.safetensors`。节点按它内部的内容识别它，因此文件夹或新名称都可以。它需要 `models/vae` 中的 FLUX VAE `ae.safetensors`。它添加精细细节如毛发、毛孔和织物纹理。
+- **Kandinsky SR**：`models/diffusion_models` 中的 Kandinsky ImageSR 2.0 文件。从 [kandinskylab/Kandinsky-ImageSR-2.0-INT8-ConvRot](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-INT8-ConvRot) 获取 `Kandinsky-ImageSR-2.0-INT8-ConvRot.safetensors`（4 GB），它与 ComfyUI 自己的 Kandinsky 模板使用的是同一个文件。完整文件（7.9 GB）——[kandinskylab/Kandinsky-ImageSR-2.0](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0) 的 `transformer/diffusion_pytorch_model.safetensors`——同样可用，效果看起来一样。节点按它内部的内容识别文件，因此文件夹或新名称都可以。用两者之一保存的工作流，在你手上是另一个文件时会用另一个运行。Flash 版本在这里不运行。它需要 `models/vae` 中的 FLUX VAE `ae.safetensors`。它添加精细细节如毛发、毛孔和织物纹理。
 - **模型**：`models/upscale_models` 中的任意放大模型。它快速且轻量，自身不添加新细节。
 
 添加文件后刷新页面，或按 `R`。
@@ -77,7 +77,7 @@
   - 分块 VAE，512 / 128；
   - 色彩修复；
   - 然后 lanczos 缩放到精确尺寸。
-- **Kandinsky SR** 以自己的 x1、x2 或 x4 工作。介于它们之间的缩放会先按上一级运行，再缩小。它以 1024 像素分块工作，用尽可能少的块覆盖图片，每块与其邻居至少共享八分之一，每块一个步。它不使用噪点，因此不需要种子。
+- **Kandinsky SR** 以自己的 x1、x2 或 x4 工作。介于它们之间的缩放会先按上一级运行，再缩小。不超过 2 百万像素的结果会整体一次通过。更大的结果会切成 1024 像素分块，用尽可能少的块覆盖图片，每块与其邻居至少共享八分之一。每块一个步。它不使用噪点，因此不需要种子。
 - **放大模型** 通过 ComfyUI 的放大图像（使用模型）节点运行，按尺寸需要的尽可能多的通道，然后 lanczos 缩放到精确尺寸。
 - **保留的结果** 以 8 位像素保存在系统内存中，仅用于每个放大节点的最近一次运行。对比打开时，两个输出都来自这些像素，因此它们也是 8 位的（保存图像无论如何都写 8 位像素）。
 - **SeedVR2 开启视频** 用 SeedVR2 的视频 VAE 编码片段，按可用显存将其按时间分块采样，使用 ComfyUI 的 Split / Merge SeedVR2 Latents（分块足够长时共享 5 个 latent 帧，否则 3 个，因此合并始终有淡入），并整体解码。VAE 将它编码的每一帧同时放到显卡上，因此帧会填满超过四分之一显存（或可用显存的一半）的片段，或工作副本会占用一半可用系统内存的片段，会以共享 8 帧且相邻窗口淡入的帧窗口处理。显存不足的窗口会以一半大小重试，最低到 5 帧。在 4.5 秒、480x864 到 960x1728 的片段上测得：约与逐帧一样快（RTX 5090 上 75 秒对 69 秒），且超出片段自身运动的逐帧变化从普通缩放的 1.63 倍降到 1.37 倍。

@@ -2,7 +2,7 @@ import { api } from "../../../../scripts/api.js";
 import { app } from "../../../../scripts/app.js";
 import { chainCallback, keepDomWidgetWidthAuto, notifyAusbossChange } from "../shared/index.mjs";
 import { WIDGET_FRAME, fillNodeHeight } from "../shared/panel_layout.mjs";
-import { inputNumber } from "../shared/clip_rate.mjs";
+import { clipOutputRate, inputNumber } from "../shared/clip_rate.mjs";
 import { clipInfo, windowSeconds } from "../shared/timeline_math.mjs";
 import { mountTransformTrim } from "../shared/transform_trim.mjs";
 import { linkedNodeInfo, timingUnits } from "../shared/timing_links.mjs";
@@ -71,10 +71,10 @@ function setReady(state, text) {
 // rate is known.
 function currentBounds(state) {
   const info = clipInfo(state.metadata);
-  const window = state.card?.window?.();
-  if (info.fps > 0 && window && Number.isFinite(window.first)) {
-    const last = Number.isFinite(window.last) ? window.last : info.count - 1;
-    return { start: window.first / info.fps, end: Math.min(info.duration || Infinity, (last + 1) / info.fps) };
+  const clip = state.card?.playback?.();
+  if (info.fps > 0 && clip && Number.isFinite(clip.first)) {
+    const last = Number.isFinite(clip.last) ? clip.last : info.count - 1;
+    return { start: clip.first / info.fps, end: Math.min(info.duration || Infinity, clip.endSeconds ?? (last + 1) / info.fps) };
   }
   return trimBounds(state.video.duration, state.startWidget.value, state.endWidget.value);
 }
@@ -149,6 +149,7 @@ function mountCard(state) {
     driven: (name) => widgetLinkDriven(node, name),
     number: (name, fallback) => inputNumber(node, name, fallback),
     metadata: () => state.metadata,
+    outputRate: () => clipOutputRate(node, fps(), widgetFor("every_nth")?.value ?? 1, widgetFor("force_rate")?.value ?? 0),
     trim: !single,
     play: false,
     isPlaying: () => !state.video.paused,
@@ -414,6 +415,7 @@ function buildPreview(node) {
   watchFrameWidget(state, frameWidget);
   watchTrimWidget(state, findWidget(node, "every_nth"));
   watchTrimWidget(state, findWidget(node, "max_frames"));
+  watchTrimWidget(state, findWidget(node, "force_rate"));
   applyMode(state);
 
   const priorVideoCallback = videoWidget.callback;

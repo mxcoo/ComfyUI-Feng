@@ -1,9 +1,10 @@
-"""Dependency-light TorchScript LaMa inference for AusBoss nodes."""
+"""LaMa inference for AusBoss nodes, from the TorchScript build of big-lama."""
 
 from __future__ import annotations
 
 import hashlib
 import logging
+import zipfile
 from functools import lru_cache
 from pathlib import Path
 
@@ -24,8 +25,8 @@ MODEL_FOLDER = "lama"
 MODEL_EXTENSIONS = {".pt", ".pth"}
 DEFAULT_MODEL_NAME = "big-lama.pt"
 # The two builds of big-lama.pt in common use: the release the help page links,
-# and the one on Hugging Face (fashn-ai/LaMa). TorchScript has no safe mode and
-# a file can run code when it opens, so nothing else reaches torch.jit.load.
+# and the one on Hugging Face (fashn-ai/LaMa). Nothing else is opened: the
+# weights are read by their number, which is only known for these two.
 KNOWN_MODEL_SHA256 = {
     "344c77bbcb158f17dd143070d1e789f38a66c04202311ae3a258ef66667a9ea9",
     "7ba7aa7ac37a4d41fdbbeba3a2af7ead18058552997e3a3cd1a3b2210c9e6b4c",
@@ -77,7 +78,31 @@ def _verify_known_model(path: Path) -> None:
             digest.update(chunk)
     if digest.hexdigest() not in KNOWN_MODEL_SHA256:
         logging.warning("[AusBoss] LaMa Inpaint 拒绝了 %s，SHA-256 %s", path, digest.hexdigest())
-        raise ValueError(f"LaMa Inpaint 没有打开 '{path.name}'：它不是已知的 {DEFAULT_MODEL_NAME}。LaMa 权重文件在加载时会执行代码，所以只认已知的那几份。下载链接在节点的帮助页里。")
+        raise ValueError(f"LaMa Inpaint 没有打开 '{path.name}'：它不是已知的 {DEFAULT_MODEL_NAME}。节点只读取该文件的两个已知副本。下载链接在节点的帮助页里。")
+
+
+# SHA-256 of the model's weight names, in the order both known files number them.
+WEIGHT_ORDER = "f0c6f0e04f999a09d974ff4aacd1fe5cee70a08f7bc51b4850cceb05c79465b8"
+
+
+def _fill_from_file(model, path: str, order: str):
+    """Give the model its weights, read as plain numbers.
+
+    A known file holds one block of numbers per weight, numbered in the model's
+    own order. Only those blocks are read. The file's other parts, which say how
+    to rebuild Python objects, are never opened.
+    """
+    weights = model.state_dict()
+    if hashlib.sha256("\n".join(weights).encode()).hexdigest() != order:
+        raise RuntimeError(
+            "LaMa 局部重绘不认识这个 ComfyUI 的 LaMa 模型。请更新 AusBoss 节点；如果仍无帮助，请报告这个问题。"
+        )
+    with zipfile.ZipFile(path) as archive:
+        for number, (name, weight) in enumerate(weights.items()):
+            data = bytearray(archive.read(f"big-lama/data/{number}"))
+            weights[name] = torch.frombuffer(data, dtype=weight.dtype).reshape(weight.shape)
+    model.load_state_dict(weights)
+    return model
 
 
 @lru_cache(maxsize=2)
@@ -85,9 +110,9 @@ def load_lama_model(model_path: str):
     _verify_known_model(Path(model_path))
     # Cached on CPU so ComfyUI's VRAM stays free between runs; run_lama_inpaint
     # moves the module to the compute device only for the duration of a batch.
-    model = torch.jit.load(model_path, map_location="cpu")
-    model.eval()
-    return model
+    from spandrel.architectures.LaMa import LaMa  # comes with ComfyUI
+
+    return _fill_from_file(LaMa(in_nc=4, out_nc=3), model_path, WEIGHT_ORDER).eval()
 
 
 def frame_tensor_to_pil(frame: torch.Tensor):

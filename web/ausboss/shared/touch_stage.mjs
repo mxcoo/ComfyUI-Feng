@@ -35,6 +35,7 @@ import { decodePng } from "./png_pixels.mjs";
 import { makeScrubInput } from "./scrub_input.mjs";
 import { makeSlideSwitch } from "./slide_switch.mjs";
 import {
+  alreadyNamed,
   BACKDROP,
   BRUSH_RADIUS,
   LIT,
@@ -84,6 +85,7 @@ import {
   piecesInside,
   prefixStamps,
   previewPixels,
+  readoutPick,
   readoutText,
   sameTouches,
   sharedPixels,
@@ -1252,14 +1254,8 @@ function syncLine(face) {
     readout.title = "方向键可在同一位置的不同含义间切换你的选择。";
     return;
   }
-  let only = null;
-  let name = "";
-  if (count === 1) {
-    const first = groups[0].first;
-    const item = face.items[first];
-    name = item.t === "name" && !item.q ? item.w : item.t === "subject" || item.t === "background" ? `the ${item.t}` : "";
-    only = item.t === "tap" || item.t === "name" ? "thing" : groups[0].paint || face.itemNotes?.[first]?.as === "paint" ? "paint" : "under";
-  }
+  const first = count === 1 ? groups[0].first : -1;
+  const pick = count === 1 ? readoutPick(face.items[first], { paint: groups[0].paint, note: face.itemNotes?.[first] }) : null;
   // A pick that Soften has thinned out says so, where the eye already is.
   if (face.faint && face.exact) {
     readout.textContent = `mask 偏淡：柔化 ${settings(face).soften} 大于选择范围`;
@@ -1270,7 +1266,7 @@ function syncLine(face) {
   }
   readout.classList.remove("warn");
   readout.title = "";
-  readout.textContent = readoutText({ count, share: face.share ?? 0, only, name, waiting: !face.exact });
+  readout.textContent = readoutText({ count, share: face.share ?? 0, ...pick, waiting: !face.exact, invert: settings(face).invert });
   readout.classList.toggle("quiet", !count || !(face.share > 0));
 }
 
@@ -1355,7 +1351,12 @@ function addName(face, text) {
     setNote(face, "尚未进行任何选择。先选择一个对象，再从中移除名称。", { life: 3200 });
     return false;
   }
-  addItem(face, { t: "all", op: typed.add ? 1 : 0, w: typed.word });
+  const named = { t: "all", op: typed.add ? 1 : 0, w: typed.word };
+  if (alreadyNamed(face.items, named)) {
+    setNote(face, `"${typed.word}" ${typed.add ? "已经选过" : "已经移除"}。`, { life: 3200 });
+    return true;
+  }
+  addItem(face, named);
   return true;
 }
 

@@ -1,6 +1,6 @@
 # 保存图像 🆎
 
-把一个 `IMAGE` 批次存成 **PNG**、**无损 WebP** 或 **无损 JPEG XL**，工作流或者嵌进去、或者有意不嵌。名字要么由节点上用前缀加上你打开的记号拼出来，要么由 `filename` 输入原样给出，这样一次配字或修图的流程能保住源文件的名字。`caption_text` 输入上的配字写出配对的 `.txt`。
+把一个 `IMAGE` 批次存成 **PNG**、**WebP**、**JPEG XL** 或 **AVIF**，工作流或者嵌进去、或者有意不嵌。名字要么由节点上用前缀加上你打开的记号拼出来，要么由 `filename` 输入原样给出，这样一次配字或修图的流程能保住源文件的名字。`caption_text` 输入上的配字写出配对的 `.txt`。
 
 ## 卡片
 
@@ -8,8 +8,9 @@
 - **文件名**（`filename_prefix`）：本地名字，允许带子文件夹（`sets/shot`）。`filename` 输入接下之后，这个框写 `{{filename}}`，旁边带一个小小的 *linked* 标记，下面那些标记变灰、点不动——精确的名字永远不会被加装饰。用旧的 `exact_name` 存下来的工作流显示那个名字并标 *exact*；清掉它就回到本地拼名字。**Name tokens** 在这里的用法和 ComfyUI 自己的保存图像一样：`%date:yyyy-MM-dd%` 是今天的日期，`%KSampler.seed%` 是另一个节点的某个设置（它的标题或类型，一个点，设置的名字），`%width%` 和 `%height%` 是画面的尺寸。一个记号也能指到文件夹：`%date:yyyy-MM-dd%/shot`。列表在下面的「名字记号」。
 - **路径预览**：这次保存会产生的名字，按各个记号追加的顺序：`prefix[_YYYY-MM-DD][_HH-mm-ss][_WIDTHxHEIGHT][_#####][_b###]`。跑过一次之后，它显示实际写下的第一个文件。
 - **标记**：**计数**（`name_counter`，默认打开）在那个文件夹里那个词干后面接下一个空着的五位数字，所以保存永远不会撞名。**日期** 和 **时间**（`name_date`、`name_time`）用本地时钟打时间戳。**尺寸**（`name_size`）接上 `1024x1536`。**批次号**（`name_batch`）在一个图像批次里接上 `b001, b002...`，于是整个批次共用一个计数器；不开它则每一帧各取下一个号。计数关掉时，单张图重复用同一条路径并替换文件——数据集替换就是这种情形——而一个批次仍然给自己的帧编号。
-- **格式**：**PNG** 到处都能存，保留 alpha。**WebP**（`webp lossless`）通常比 PNG 小，保留 alpha，并把工作流放进 EXIF。**JXL**（`jxl lossless`，无损 JPEG XL）最紧凑；它要在 ComfyUI 的 python 里装可选的 `pillow-jxl-plugin`（本包的 `jxl` extra 也是它），而且很少有浏览器能预览。
-- **嵌入**（`save_metadata`、`civitai_info`）：**On** 把提示词和工作流存进文件（PNG 的文本块，webp 和 jxl 里的 EXIF），所以能拖回 ComfyUI；**Off** 写一个干净的文件，方便分享或做数据集。服务器上的 `--disable-metadata` 优先。
+- **格式**：前三种无损，所以画面回来时与原来完全一致。后两种通常文件小得多，在高质量下看起来一样。**PNG** 到处都能存，保留 alpha。**WebP**（`webp lossless`）通常比 PNG 小，保留 alpha，并把工作流放进 EXIF。**JXL**（`jxl lossless`，无损 JPEG XL）最紧凑；它要在 ComfyUI 的 python 里装可选的 `pillow-jxl-plugin`（本包的 `jxl` extra 也是它），而且很少有浏览器能预览。更小的 **WebP**（`webp lossy`）几乎处处都能打开。**AVIF**（`avif lossy`）对照片来说通常最小，当前浏览器都能打开；平涂的画存成 PNG 或无损 WebP 可以更小。两者都保留 alpha 和工作流。AVIF 需要 ComfyUI 的 python 里 Pillow 11.3 或更新版本。
+- **质量**（`quality`）：显示在两种更小的格式旁边。数值越高看着越好、文件也越大；`90` 已经很难与原图区分。
+- **嵌入**（`save_metadata`、`civitai_info`）：**On** 把提示词和工作流存进文件（PNG 的文本块，其余格式的 EXIF），所以能拖回 ComfyUI；**Off** 写一个干净的文件，方便分享或做数据集。服务器上的 `--disable-metadata` 优先。
 - **Civitai**（嵌入开关的第三个选择，`civitai_info` 打开）：存工作流，同时也按 civitai.com 读的格式存提示词、采样器设置，以及模型和 LoRA 的指纹，这样一上传就能显示它的提示词、列出它用到的资源。这不是默认：Civitai 那时显示这些设置，而不是 ComfyUI 工作流，尽管工作流仍在文件里、仍能拖回 ComfyUI。配了新模型的第一次保存会等一会儿，因为要给它的文件算指纹；之后它就记住了。见下面的「上传到 Civitai」。
 - **预览**（`preview`）：卡片下面那个小开关把存下来的图显示在节点上。关掉，图那块就没了，节点变矮；再打开，节点回到它原来的高度，带着最后存下的图。它只是显示：文件两种情况下都存了，队列也照样列着它。一次运行存下不止一张图时（一个批次，或者一串图比如一个文件夹的图像），它们并排全显示出来。开关旁边的箭头（‹ all 5 ›）可以逐个去看每一张（‹ 2 / 5 ›），再转回来一起看。一次超过 48 张时一次显示一张。节点显示每张图的缩小副本（长边最多 2048 像素），所以大文件在慢连接上也能立刻看到。存下来的文件永远是全尺寸。这些副本在 ComfyUI 的 temp 文件夹里。
 - **自动保存**（`autosave`，默认打开）：打开时每次运行都存它的图。关掉时，运行只在这里显示图，什么都不存。图上方那行这时写 **Not saved yet**，带一个 **Save picture** 按钮。有几张图时它写 **Save all 4**，箭头停在某一张上时写 **Save this one**。存过之后那行说明存了什么。用它来做一批、看一看、只留好的。图按上面设的名字和文件夹、用选好的格式存，**Embed workflow** 打开时工作流也一起进去。它们先待在 ComfyUI 的 temp 文件夹里，ComfyUI 重启时这个文件夹会被清空，所以想要的先存下来。Save 按钮管最近 256 次运行。
@@ -19,6 +20,7 @@
 
 - **filename**（STRING，只能接线）：上游给的精确名字——一个加载图像 🆎 的名字、一个配字工具的 id。它的图像扩展名会换成所选格式的（`photo123.jpg` -> `photo123.png`）；一个批次会接上 `_001`、`_002`…。接了线但值是空的，会停掉运行，而不是用一个编出来的名字去存。
 - **caption_text**（STRING，只能接线）：存成 UTF-8 的 `.txt`，放在每张图旁边、同名（`portrait.png` -> `portrait.txt`）。留空就不写附带文件。旧的 `caption` 框在下面仍然有效；接了线的配字优先。
+- **prompt_number**（INT，只能接线）：把文本逐行 🆎 或人物画布提示词组 🆎 的 `number` 输出接到这里。每个文件内嵌的工作流就只保留生成它的那条提示词，而不是整份列表，所以把图拖回 ComfyUI 时也只会带回那张图自己的提示词。如果编号先经过其他节点，仍能找到它来自的列表；编号背后没有列表时，会裁剪这次运行里的每份列表。靠连线送进来的列表、而不是在节点上敲进去的列表，会完整保留。
 
 在节点上输入的路径带根、或名字里带 `..`，运行前就被拒。通过 `filename` 连线进来的坏名字会在这个节点停掉运行，在任何文件被写下之前。老工作流里的 `on_existing` 在保存可能落到已有文件上的每种情况下仍然有效（计数关掉、精确名字或接线的名字）。
 
@@ -44,7 +46,7 @@ civitai.com 从嵌进去的图里读一张 ComfyUI 图的提示词，但只从�
 
 ### 技术细节
 
-- 那一行就是 A1111 写的那行（PNG 里的 `parameters` 文本，WebP 和 JPEG XL 里的 EXIF UserComment）：提示词、`Negative prompt:`，然后是 `Steps`、`Sampler`、`Schedule type`、`CFG scale`、`Seed`、`Size`、`Model hash`、`Model`、`Lora hashes` 和一段 `Hashes` JSON。Civitai 在 ComfyUI 图之前先读它。
+- 那一行就是 A1111 写的那行（PNG 里的 `parameters` 文本，其余格式里的 EXIF UserComment）：提示词、`Negative prompt:`，然后是 `Steps`、`Sampler`、`Schedule type`、`CFG scale`、`Seed`、`Size`、`Model hash`、`Model`、`Lora hashes` 和一段 `Hashes` JSON。Civitai 在 ComfyUI 图之前先读它。
 - 它结尾是 `engine: ComfyUI`，把这条帖子标成 ComfyUI 工具做的，还有 `process: txt2img` 或 `img2img`，定它的技法。从一张编码过的图起步的采样器、一个局部重绘节点，或者 denoise 小于 1，都算 img2img。
 - 带着这一行的图，Civitai 不保留它的 ComfyUI 图，所以它的页面上没有工作流可复制。工作流仍在文件里，给下载它的人。
 - 它是从这次运行自己的图建出来的，从本节点往上走到最近的采样器（KSampler、KSamplerAdvanced、SamplerCustom 和 SamplerCustomAdvanced）、它的提示词编码器，以及它模型输入上的检查点或扩散模型和 LoRA。LoRA 加载器 🆎 里关着或强度为 0 的行不算。没有采样器的图得不到这一行。

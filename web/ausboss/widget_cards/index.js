@@ -21,7 +21,7 @@ import { mountWidgetCard } from "../shared/widget_card.mjs";
 import { GRAPH_HEIGHT, videoControlGraph } from "../shared/video_control_graph.mjs";
 import { copiesGrain, grainFromLinked } from "../shared/grain_auto.mjs";
 import { FONT_UI, THEME } from "../shared/theme.mjs";
-import { SOCKETLESS_CHOICE, SOCKETLESS_TEXT, SOCKETLESS_TOGGLE, commitWidgetValue, markSocketless, resetUnknownValues } from "../shared/widget_card_math.mjs";
+import { SOCKETLESS_CHOICE, SOCKETLESS_TEXT, SOCKETLESS_TOGGLE, commitWidgetValue, keepOldPromptValues, keepOldValues, markSocketless, resetUnknownValues } from "../shared/widget_card_math.mjs";
 import { mediaViewQuery } from "../shared/media_list.mjs";
 import { readsFill, readsFit } from "../shared/image_resize_rows.mjs";
 import { gearIconSvg, openSettingsMenu } from "../shared/settings_menu.mjs";
@@ -29,6 +29,8 @@ import { SEAM_MENU, SEAM_MUTE_TITLES, isBlendIn, seamCornerReserve } from "../sh
 import { NUMBER_LOOK_MENU, TEXT_LOOK_MENU, setTextLook, textLook, textLookCornerReserve } from "../shared/text_look.mjs";
 import { fineEdgeLabel } from "../shared/touch_math.mjs";
 import { valueToTake, wiredLimits } from "../shared/wired_limits.mjs";
+import { isForeignRun } from "../shared/prompt_scope.mjs";
+import { CROP_NOTE, SEARCH_NOTE, cropHint, keepRunNote, wiredSearchText } from "../shared/run_notes.mjs";
 import { methodUses, runUses, vaeOptions } from "../shared/upscale_choices.mjs";
 
 // The Source lists preview the hovered file straight from ComfyUI's /view.
@@ -50,6 +52,34 @@ function autoNote(node, which) {
 }
 
 const isMode = (name, ...modes) => (values) => modes.includes(values[name]);
+// Cast Canvas · MOSS-Image and · Krea 2 share their card; Krea 2 has its
+// planning steps, placement and prompt style on top.
+const followsBodies = (values) => Boolean(values.follow_bodies);
+function castCanvasCard(krea2) {
+  return {
+    minWidth: 420, first: true, hide: ["canvas", "segmenter"], socketless: ["canvas", "segmenter"],
+    rows: [
+      // No row: the canvas's shape and size menus set width and height, and
+      // a wire (Latent Size) sets them instead. The pair stays `top` so its
+      // sockets sit in the node's slot column for that wire.
+      { pair: ["width", "height"], label: "Size", top: true, snap: true, pixels: true, when: () => false },
+      { widget: "scene", kind: "textarea", placeholder: "整张图：场景、光线、风格", height: 56 },
+      { widget: "negative", kind: "textarea", placeholder: krea2 ? "负面提示词（CFG 为 1 时不起作用）" : "负面提示词", height: 40 },
+      { widget: "separation", label: "Separation", step: 0.05, decimals: 2 },
+      { widget: "batch_size", label: "Batch" },
+      { group: "advanced", label: "More" },
+      ...(krea2 ? [
+        { widget: "plan_steps", label: "规划步数", group: "advanced" },
+        { widget: "placement", label: "Placement", step: 0.05, decimals: 2, group: "advanced" },
+      ] : []),
+      { widget: "softness", label: "Softness", suffix: "px", step: 16, snap: true, group: "advanced" },
+      { widget: "follow_bodies", label: "Follow", onText: "bodies", offText: "boxes", group: "advanced" },
+      { widget: "scan_step", label: "检测步", group: "advanced", when: followsBodies },
+      { widget: "draft", label: "Draft", onText: "first", offText: "off", group: "advanced", when: followsBodies },
+      ...(krea2 ? [{ widget: "prompt_style", label: "提示词写法", kind: "segment", group: "advanced" }] : []),
+    ],
+  };
+}
 // Load Image: the choices that read the width and height boxes.
 const loadImageUsesBox = (values) => ["适配内框", "裁剪填充", "crop"].includes(values.size)
   || (values.size === "按比例裁剪" && values.ratio === "宽 : 高");
@@ -246,7 +276,10 @@ const CARDS = {
     // A workflow saved before Seam existed holds the card's own empty value
     // in the slot Seam now takes; it loads as classic. One saved with Seam
     // holds it in Paste onto's slot, and loads as crop.
-    resetUnknown: { seam: "classic", paste_onto: "crop", follow_changes: false, seamless_edges: false },
+    resetUnknown: { seam: "classic", paste_onto: "crop", follow_changes: false, seamless_edges: false, empty_mask: "keep picture" },
+    // A new node pastes the whole edit; one saved before the choice existed
+    // gave the picture back, and still does.
+    keepOld: { empty_mask: "keep picture" },
     // Seam and Paste onto have no row and no socket: the gear menu sets them.
     hide: ["seam", "paste_onto"],
     socketless: ["seam", "paste_onto"],
@@ -256,10 +289,11 @@ const CARDS = {
       { widget: "fix_edge_halo", label: "修复边缘光晕", mute: isBlendIn, muteTitle: SEAM_MUTE_TITLES.fix_edge_halo },
       { widget: "follow_changes", label: "跟随改动", mute: isBlendIn, muteTitle: SEAM_MUTE_TITLES.follow_changes },
       { widget: "seamless_edges", label: "Seamless", mute: isBlendIn, muteTitle: SEAM_MUTE_TITLES.seamless_edges },
+      { widget: "empty_mask", label: "空遮罩时", labels: { "keep picture": "keep" } },
     ],
   },
   AUSBOSS_NODES_CropForInpaint: {
-    minWidth: 320,
+    minWidth: 320, runNote: CROP_NOTE,
     // A workflow saved before Stay in picture existed holds the card's own
     // empty value in the slot keep_inside now takes; it loads on, the node's
     // default and what an API prompt without keep_inside runs with.
@@ -271,8 +305,9 @@ const CARDS = {
       { widget: "output_multiple", label: "Multiple" },
       { widget: "mask_grow", label: "Grow", suffix: "px" },
       { widget: "mask_blur", label: "Blur" },
-      { widget: "invert_mask", label: "反转 mask" },
-      { group: "advanced", label: "目标尺寸、扩边" },
+      { widget: "invert_mask", label: "反转遮罩" },
+      { group: "advanced", label: "目标尺寸、外扩", note: cropHint,
+        noteTitle: "模型拿到的图像很小，结果常会出现锯齿或模糊。展开此处，把目标设为 1 MP 或更高。" },
       { widget: "context_pixels", label: "额外上下文", suffix: "px", group: "advanced" },
       { widget: "target_width", label: "目标宽度", suffix: "px", group: "advanced" },
       { widget: "target_height", label: "目标高度", suffix: "px", group: "advanced" },
@@ -366,15 +401,21 @@ const CARDS = {
       { pair: ["width", "height"], label: "Canvas", prefixes: ["W", "H"], sep: "×", top: true, snap: true, linkedBy: ["background"] },
     ],
   },
+  // Cast Canvas: the settings above the canvas (js/cast_canvas). The canvas
+  // writes the hidden `canvas` widget, so it takes no link. Finding the
+  // bodies has its own settings only while it is on.
+  AUSBOSS_NODES_CastCanvasMoss: castCanvasCard(false),
+  AUSBOSS_NODES_CastCanvasKrea2: castCanvasCard(true),
   AUSBOSS_NODES_MaskByName: {
-    minWidth: 300, first: true,
+    minWidth: 300, first: true, runNote: SEARCH_NOTE,
     rows: [
-      { widget: "name", label: "Find" },
-      { widget: "several", label: "若有多个", kind: "segment" },
+      { widget: "name", label: "查找", readOnlyText: wiredSearchText },
+      { widget: "several", label: "有多个时", kind: "segment" },
       { widget: "grow", label: "Grow", suffix: "px" },
       { widget: "soften", label: "Soften", suffix: "px" },
       { widget: "if_nothing", label: "若无结果", kind: "segment" },
       { group: "advanced", label: "More" },
+      { widget: "zoom_in", label: "放大查找", group: "advanced" },
       { widget: "threshold", label: "Sureness", group: "advanced" },
       { widget: "fill_holes", label: "填充孔洞", group: "advanced" },
       { widget: "free_vram", label: "释放显存", group: "advanced" },
@@ -467,6 +508,16 @@ const CARDS = {
       { widget: "split", label: "分隔方式", kind: "segment" },
       { widget: "remove_numbering", label: "Numbering", onText: "remove", offText: "keep" },
       { widget: "limit", label: "Limit" },
+      { widget: "file", label: "File", kind: "select" },
+    ],
+  },
+  // Many Cast Canvas pictures in one text: --- between the parts of a
+  // picture, === between pictures. A .txt file can stand in for the box.
+  AUSBOSS_NODES_CastPromptSets: {
+    minWidth: 320,
+    rows: [
+      { widget: "text", kind: "textarea", placeholder: "场景\n---\n框 1\n---\n框 2\n===\n下一张图", height: 140, grow: true },
+      { widget: "file", label: "File", kind: "select" },
     ],
   },
   // The seed arrives on a socket (forceInput), so the card is the prompt
@@ -535,22 +586,25 @@ const CARDS = {
     minWidth: 320,
     rows: [
       { widget: "placement", label: "Reference", kind: "segment", labels: { "source rectangle": "源矩形", "whole canvas": "整画布" } },
-      { widget: "kv_cache", label: "KV cache", onText: "每次运行", offText: "每步" },
+      { widget: "kv_cache", label: "KV 缓存", onText: "每次运行", offText: "每步" },
     ],
   },
   AUSBOSS_NODES_Krea2Encode: {
     minWidth: 320,
+    // Older saves hand reference_size the card's empty value.
+    resetUnknown: { reference_size: "small" },
     rows: [
       { widget: "prompt", kind: "textarea", placeholder: "提示词 - 描述整张成品画布", height: 96, grow: true },
       { widget: "negative_prompt", kind: "textarea", placeholder: "负向提示词（CFG 1 时忽略）", height: 44 },
       { widget: "vlm_reference", label: "VLM 参考", title: "开启时，视觉塔也会看到参考图。整画布参考的 AnyPaint 用开；源矩形参考的 Registered Outpaint 用关。需匹配 adapter 的 conditioning 契约。" },
+      { widget: "reference_size", label: "参考尺寸", kind: "segment", title: "small 适合扩图和局部重绘。结果必须与参考图对齐时（例如姿势骨架）选 full。" },
     ],
   },
   AUSBOSS_NODES_LoadVideo: {
-    // Every nth and the frame limit (as Duration) are in the timing card
+    // Frame rate, Every nth and the frame limit (as Duration) are in the timing card
     // under the player (js/load_video). The card hides them, so App mode can
     // still show them as fields.
-    minWidth: 320, first: true, hide: ["upload", "every_nth", "max_frames"],
+    minWidth: 320, first: true, hide: ["upload", "every_nth", "max_frames", "force_rate"],
     rows: [
       { widget: "video", label: "Source", kind: "select", preview: { kind: "video", url: viewUrl },
         button: { text: PANEL_LABELS.load, title: "将视频上传到 ComfyUI 的 input 目录", onClick: (node) => node.widgets?.find((w) => w.name === "upload")?.callback?.() } },
@@ -759,6 +813,24 @@ function cardWidgetNames(config) {
 
 app.registerExtension({
   name: "ausboss.widget_cards",
+  // A prompt in API format has no saved node to configure: ComfyUI makes new
+  // nodes and fills in what the prompt holds. An input it leaves out ran on
+  // the old default, so the `keepOld` values go on here.
+  setup() {
+    const original = app.loadApiJson;
+    if (typeof original !== "function" || app.__ausbossKeepOldPrompts) return;
+    app.__ausbossKeepOldPrompts = true;
+    app.loadApiJson = async function (prompt, ...rest) {
+      const result = await original.apply(this, [prompt, ...rest]);
+      try {
+        const keep = Object.fromEntries(Object.entries(CARDS).filter(([, card]) => card.keepOld).map(([type, card]) => [type, card.keepOld]));
+        keepOldPromptValues(app.rootGraph ?? app.graph, prompt, keep);
+      } catch (error) {
+        console.warn("[AusBoss] could not check an older prompt's values:", error);
+      }
+      return result;
+    };
+  },
   // The widgets of the inputs a card lists as socketless (markSocketless in
   // shared/widget_card_math.mjs): the stock ones, marked socketless so the
   // frontend gives them no input slot - no dot to draw or aim at in either
@@ -823,6 +895,24 @@ app.registerExtension({
       // user sees.
       chainCallback(nodeType.prototype, "onConfigure", function () {
         resetUnknownValues(this.widgets, config.resetUnknown);
+      });
+    }
+    if (config.keepOld) {
+      chainCallback(nodeType.prototype, "onConfigure", function (saved) {
+        keepOldValues(this.widgets, saved, config.keepOld);
+      });
+    }
+    if (config.runNote) {
+      // `runNote`: what the last run told this card (shared/run_notes.mjs).
+      // Another wire means it is no longer true.
+      chainCallback(nodeType.prototype, "onExecuted", function (message) {
+        if (isForeignRun()) return;
+        keepRunNote(this, config.runNote, message);
+        this.__ausbossCard?.refresh?.();
+      });
+      chainCallback(nodeType.prototype, "onConnectionsChange", function (type) {
+        if (app.configuringGraph || type !== (globalThis.LiteGraph?.INPUT ?? 1)) return;
+        delete this[config.runNote];
       });
     }
     if (config.takesWired) {

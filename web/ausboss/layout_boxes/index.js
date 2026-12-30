@@ -430,8 +430,8 @@ function refreshSize(state) {
   state.sizeEl.title = size.picture
     ? "画布就是背景上那张图，按它自己的尺寸：框是画在上面的。"
     : wired
-      ? "画布尺寸，来自 width 和 height 接进来的值。"
-      : "画布尺寸。在上面的卡片里改，或者把 width 和 height 接进来。";
+      ? "画布尺寸，来自宽度和高度输入接入的值。"
+      : "画布尺寸。在上面的卡片里改，或者把宽度和高度接进来。";
   fitFrame(state);
   paintBoxes(state);
   watchUpstream(state);

@@ -1338,19 +1338,41 @@ export function fineMask(rgba) {
   return mask;
 }
 
+// What the only pick on the picture is, for the words on the node's edge:
+// its `name` when it has one, and what kind of touch it was (`only`, see
+// readoutText). `paint` says its chip began as paint, `note` is what the
+// node answered about it.
+export function readoutPick(item, { paint = false, note = null } = {}) {
+  let name = "";
+  if (item.t === "name" && !item.q) name = item.w;
+  else if (item.t === "all") name = chipLabel(item, note?.count ?? 0);
+  else if (item.t === "subject" || item.t === "background") name = `the ${item.t}`;
+  const only = item.t === "tap" || item.t === "name" ? "thing" : paint || note?.as === "paint" ? "paint" : "under";
+  return { only, name };
+}
+
+// Whether adding `item` again would change nothing: the same name is there
+// already, and nothing of the other kind (an Erase after it, say) came since.
+export function alreadyNamed(items, item) {
+  const word = String(item.w ?? "").toLowerCase();
+  const at = items.findLastIndex((other) => other.t === "all" && other.op === item.op && String(other.w).toLowerCase() === word);
+  return at >= 0 && !items.slice(at + 1).some((other) => other.op !== item.op);
+}
+
 // The words on the node's edge: what is picked, in plain words. `count` is
 // how many touches there are, `share` how much of the picture is picked,
 // and `only` says what a single touch turned out to be: "thing" (a click
 // found it), "under" (a stroke found the thing under it) or "paint" (the
 // stroke itself is used). `name` is the word a single named pick was found
-// under.
-export function readoutText({ count = 0, share = 0, only = null, name = "", waiting = false } = {}) {
+// under. With `invert` on, what is lit is everything but the picks.
+export function readoutText({ count = 0, share = 0, only = null, name = "", waiting = false, invert = false } = {}) {
   if (waiting) return "查找中";
   if (!count || !(share > 0)) return "未选择";
-  const percent = share < 0.005 ? "under 1%" : `${Math.round(share * 100)}%`;
+  const percent = share < 0.005 ? "不足 1%" : `${Math.round(share * 100)}%`;
+  if (invert) return `其余全部 · ${percent} 占画面`;
   if (count === 1 && name) return `${name} · ${percent} 占画面`;
-  if (count === 1 && only === "thing") return `1 thing · ${percent} 占画面`;
+  if (count === 1 && only === "thing") return `1 个物体 · ${percent} 占画面`;
   if (count === 1 && only === "under") return `笔刷下的物体 · ${percent}`;
   if (count === 1 && only === "paint") return `当前笔刷 · ${percent}`;
-  return `${count} picks · ${percent} 占画面`;
+  return `${count} 处选择 · ${percent} 占画面`;
 }

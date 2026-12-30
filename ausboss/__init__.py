@@ -24,6 +24,8 @@ NODE_MODULES = [
     "node_align_image",
     "node_batch_utils",
     "node_callout",
+    "node_cast_canvas",
+    "node_cast_prompt_sets",
     "node_color_match",
     "node_compare",
     "node_cut_out",
@@ -77,6 +79,7 @@ NODE_MODULES = [
     "node_video_crop_rotate_pad",
     "node_video_crop_rotate_pad_clip",
     "node_video_pieces",
+    "node_workflow_bookmark",
     "node_workflow_note",
     "node_workflow_switches",
 ]

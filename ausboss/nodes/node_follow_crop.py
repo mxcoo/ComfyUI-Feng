@@ -8,6 +8,7 @@ from ._follow_crop_helpers import (
     FollowTrack,
     crop_masks,
     cut_crop,
+    draw_shapes,
     hide_area,
     join_masks,
     paste_back,
@@ -65,7 +66,8 @@ class AusBossFollowCrop:
         "Redraw the crop, then wire it and the follow output into Follow "
         "Paste 🆎 to put it back. The hidden output is the same crop with "
         "the marked area blurred away, for models that must not see what "
-        "was there. Frames where the mask is empty are left alone."
+        "was there. Frames where the mask is empty are left alone; when it is "
+        "empty in every frame, found is off and the video stays as it is."
     )
     SEARCH_ALIASES = [
         "follow crop",
@@ -131,11 +133,25 @@ class AusBossFollowCrop:
                         "made from the video played backwards, still in backwards order. The two are joined."
                     },
                 ),
+                "also_redraw": (
+                    "MASK",
+                    {
+                        "tooltip": "Optional: more to redraw around the thing, such as the hair around a face. "
+                        "The square still follows the first mask, so long hair does not blow it up."
+                    },
+                ),
+                "show_shapes": (
+                    "MASK",
+                    {
+                        "tooltip": "Optional: shapes drawn in white on the hidden output, such as the lips and "
+                        "eyes of a face. The model then sees how they move and nothing else of the old face."
+                    },
+                ),
             },
         }
 
-    RETURN_TYPES = ("IMAGE", "IMAGE", "MASK", "MASK", "AUSBOSS_FOLLOW_CROP", "STRING")
-    RETURN_NAMES = ("crop", "hidden", "redraw_mask", "keep_mask", "follow", "report")
+    RETURN_TYPES = ("IMAGE", "IMAGE", "MASK", "MASK", "AUSBOSS_FOLLOW_CROP", "STRING", "BOOLEAN")
+    RETURN_NAMES = ("crop", "hidden", "redraw_mask", "keep_mask", "follow", "report", "found")
     OUTPUT_TOOLTIPS = (
         "The square around the mask, one frame per video frame, at the size you set.",
         "The same crop with the marked area blurred away, for a model that must not see what was there.",
@@ -143,10 +159,14 @@ class AusBossFollowCrop:
         "One mask for the whole crop: white where no frame redraws anything.",
         "Where the square was in every frame. Wire it to Follow Paste 🆎.",
         "How many frames the mask was found in, and which frames were left alone.",
+        "On when the mask was found in at least one frame. Off: there is nothing to redraw, so wire it to a "
+        "Switch to skip the redraw; Follow Paste 🆎 gives your video back as it is.",
     )
     FUNCTION = "crop"
 
-    def crop(self, images, mask, size=768, room=2.2, outline=30.0, mask_backwards=None):
+    def crop(
+        self, images, mask, size=768, room=2.2, outline=30.0, mask_backwards=None, also_redraw=None, show_shapes=None
+    ):
         images = _frames(images, "Follow Crop")
         count, height, width = (int(side) for side in images.shape[:3])
         mask = _fit_mask(mask, count, height, width, "The mask")
@@ -158,14 +178,30 @@ class AusBossFollowCrop:
         joined = join_masks(mask, mask_backwards) if mask_backwards is not None else (mask >= 0.5).float()
         track = plan_track(joined, size=int(size), room=float(room))
         crop = cut_crop(images, track)
-        hidden, redraw, keep = hide_area(crop, crop_masks(joined, track), track, float(outline))
+        area = joined
+        if also_redraw is not None:
+            more = (_fit_mask(also_redraw, count, height, width, "The also_redraw mask") >= 0.5).float()
+            # Only in frames where the thing itself was found: the rest stay as they are.
+            area = torch.maximum(joined, more * track.seen.to(more)[:, None, None])
+        hidden, redraw, keep = hide_area(crop, crop_masks(area, track), track, float(outline))
+        if show_shapes is not None:
+            shapes = (_fit_mask(show_shapes, count, height, width, "The show_shapes mask") >= 0.5).float()
+            # Only where something is hidden: a shape on a frame left alone would be a white mark on it.
+            hidden = draw_shapes(hidden, crop_masks(shapes * track.seen.to(shapes)[:, None, None], track) * (redraw >= 0.5))
         follow = {
             "images": images,
-            "mask": joined > 0.5,  # Kept as on/off: a quarter of the memory.
+            "mask": area > 0.5,  # Kept as on/off: a quarter of the memory.
             "track": track,
             "grow": max(10.0, float(outline) + 4.0),
         }
         seen = int(track.seen.sum())
+        if seen == 0:
+            report = (
+                f"Nothing to follow: the mask is empty in all {count} frames (nothing in it is at least half "
+                "white), so found is off and every frame stays as it is."
+            )
+            print(f"[AusBoss] 跟随裁剪：全部 {count} 帧的遮罩都为空，因此“已找到”关闭，视频保持原样。")
+            return (crop, hidden, redraw, keep, follow, report, False)
         report = (
             f"Followed the mask in {seen} of {count} frames. "
             f"Square {float(track.sides.min()):.0f} to {float(track.sides.max()):.0f} px, cut to {int(size)} px."
@@ -173,7 +209,7 @@ class AusBossFollowCrop:
         if seen < count:
             missing = (~track.seen).tolist()
             report += f" Nothing found in {count - seen} frames ({_ranges(missing)}); those frames stay as they are."
-        return (crop, hidden, redraw, keep, follow, report)
+        return (crop, hidden, redraw, keep, follow, report, True)
 
 
 class AusBossFollowPaste:

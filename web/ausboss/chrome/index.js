@@ -421,6 +421,21 @@ app.registerExtension({
       icon: "pi pi-github",
     },
     {
+      label: "在 GitHub 上点星",
+      url: "https://github.com/ausboss/ComfyUI-AusBoss",
+      icon: "pi pi-star",
+    },
+    {
+      label: "在 Civitai 看工作流",
+      url: "https://civitai.com/user/AusBoss",
+      icon: "pi pi-images",
+    },
+    {
+      label: "在 YouTube 看视频",
+      url: "https://www.youtube.com/@ausbossdev?sub_confirmation=1",
+      icon: "pi pi-youtube",
+    },
+    {
       label: "报告问题",
       url: "https://github.com/ausboss/ComfyUI-AusBoss/issues",
       icon: "pi pi-flag",

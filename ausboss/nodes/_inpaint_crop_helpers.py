@@ -315,8 +315,9 @@ def spread_edge_colors(patch: torch.Tensor, alpha: torch.Tensor) -> torch.Tensor
     or light halo along the seam. Estimating the unmixed color first and
     compositing *that* keeps the seam neutral.
 
-    Returns ``patch`` untouched when the estimate fails or when the mask has
-    no semi-transparent pixels to fix. The estimate is the pack's own
+    Returns ``patch`` untouched when the estimate fails, and every frame whose
+    mask has no semi-transparent pixels to fix. Each frame is judged on its
+    own, so a clip gives the same result however it is split. The estimate is the pack's own
     (``_blend_solvers``) and needs no extra package. Only the pasted color changes: the caller still weights with the
     ungrown mask, so zero-weight pixels stay bit-identical.
 
@@ -345,22 +346,25 @@ def spread_edge_colors(patch: torch.Tensor, alpha: torch.Tensor) -> torch.Tensor
         matte = (
             matte_alpha[index].detach().to(torch.float32).clamp(0.0, 1.0).cpu().contiguous().numpy()
         )
+        if not ((matte > 0.0) & (matte < 1.0)).any():
+            spread[index] = patch[index]
+            continue
         try:
             foreground = estimate(image, matte)
         except Exception as exc:  # A failed estimate must never fail the paste.
             detail = str(exc).encode("ascii", "replace").decode("ascii")
             warn_once(f"Stitch Inpaint 的边缘光晕扩散失败（{detail}）。", _warned)
             return patch
-        spread[index] = torch.as_tensor(foreground)  # copy_ handles dtype/device
+        # The spread redistributes colors the frame already holds; clamping to
+        # its own range keeps the fix from inventing a brighter ring than it
+        # removes.
+        low = float(torch.nan_to_num(patch[index].min(), nan=0.0))
+        high = float(torch.nan_to_num(patch[index].max(), nan=1.0))
+        spread[index] = torch.nan_to_num(torch.as_tensor(foreground), nan=0.0, posinf=1.0, neginf=0.0).clamp_(low, high)
         if progress is not None:
             progress.update_absolute(index + 1, total)
 
-    torch.nan_to_num_(spread, nan=0.0, posinf=1.0, neginf=0.0)
-    # The spread redistributes colors the patch already holds; clamping to its
-    # own range keeps the fix from inventing a brighter ring than it removes.
-    low = float(torch.nan_to_num(patch.min(), nan=0.0))
-    high = float(torch.nan_to_num(patch.max(), nan=1.0))
-    return spread.clamp_(low, high)
+    return spread
 
 
 # --- the crop / stitch pair --------------------------------------------------
@@ -430,6 +434,7 @@ def build_crop(
         )
         extended[:, ext_u : ext_u + src_h, ext_l : ext_l + src_w] = mask
         mask = extended
+    masked = bool((mask > 0).any())
     grow_px = int(mask_grow)
     if grow_px:
         mask = grow_shrink_mask(mask, grow_px)
@@ -547,6 +552,7 @@ def build_crop(
         # The size the crop went to the sampler at, so the stitch can tell
         # when a different size came back.
         "sampler_size": (int(cropped.shape[2]), int(cropped.shape[1])),
+        "masked": masked,
     }
     return cropped, sampling, stitcher
 
@@ -628,6 +634,38 @@ def build_canvas_stitcher(
             y1 / float(height),
         ]
     return stitcher
+
+
+# Frames stitched at a time with the classic seam. Tone match works in LAB,
+# which holds several copies of what it reads: a long clip stitched in one go
+# needed many times its own size in memory.
+STITCH_CHUNK = 8
+
+EMPTY_MASK_PASTE = "paste all"
+EMPTY_MASK_KEEP = "keep picture"
+EMPTY_MASK_MODES = (EMPTY_MASK_PASTE, EMPTY_MASK_KEEP)
+
+
+def pastes_nothing(stitcher: dict) -> bool:
+    """True when nothing was masked on any frame.
+
+    The producer says so (``masked``): shrinking the paste area with Grow
+    paste or Grow mask can empty the paste mask too, and that is a choice to
+    keep the picture, not an empty mask.
+    """
+    if not isinstance(stitcher, dict) or stitcher.get("kind") != STITCHER_KIND:
+        return False
+    if "masked" in stitcher:
+        return not stitcher["masked"]
+    return not bool(stitcher["blend"].any())
+
+
+def paste_everything(stitcher: dict) -> dict:
+    """The same stitcher with the whole crop as its paste area."""
+    cx, cy, cw, ch = stitcher["crop_to_canvas"]
+    blend = torch.zeros_like(stitcher["blend"][:1])
+    blend[:, cy : cy + ch, cx : cx + cw] = 1.0
+    return {**stitcher, "blend": blend}
 
 
 def apply_stitch(
@@ -714,6 +752,23 @@ def apply_stitch(
         raise ValueError(f'局部重绘结果的通道数（{inpainted.shape[3]}）和裁剪出的图像（{canvas.shape[3]}）对不上。')
     if blend.shape[0] not in (1, frames):
         raise ValueError(f'混合遮罩批次 {blend.shape[0]} 无法广播到 {frames} 帧局部重绘结果。')
+
+    if frames > STITCH_CHUNK and (seam != SEAM_BLEND_IN or seam_plan(stitcher) is None):
+        # The classic seam reads and pastes every frame on its own, so the
+        # clip goes through in pieces. Blend in splits its own work.
+        generated = stitcher.get("generated")
+        for start in range(0, frames, STITCH_CHUNK):
+            part = slice(start, min(start + STITCH_CHUNK, frames))
+            piece = {
+                **stitcher,
+                "canvas": canvas if batch == 1 else canvas[part],
+                "blend": blend if blend.shape[0] == 1 else blend[part],
+                "canvas_to_original": (0, 0, canvas.shape[2], canvas.shape[1]),
+            }
+            if generated is not None and generated.shape[0] > 1:
+                piece["generated"] = generated[part]
+            out[part] = apply_stitch(piece, inpainted[part], fix_edge_halo, color_match, seam, seamless)
+        return out[:, oy : oy + oh, ox : ox + ow, :].contiguous()
 
     patch = inpainted.to(dtype=out.dtype, device=out.device)
     sent = stitcher.get("sampler_size")
@@ -2063,6 +2118,7 @@ def build_transform_stitcher(
     bbox = transform_picture_box(geometry, frames.shape[2], frames.shape[1])
     stitcher = build_canvas_stitcher(frames, blend, bbox=bbox, source=source)
     stitcher["generated"] = mask
+    stitcher["masked"] = bool((mask > 0).any())
     return stitcher
 
 

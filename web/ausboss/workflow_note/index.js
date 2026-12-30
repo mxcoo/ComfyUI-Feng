@@ -40,6 +40,8 @@ import {
   noteIsEmpty,
   noteShowsTileFace,
   normalizeNote,
+  NOTE_TEXT_LIMIT,
+  noteTextOverflow,
   onlyCopy,
   OWN_PACK,
   isOwnPackRow,
@@ -258,6 +260,8 @@ ${TILE_FACE_CSS}
 .ausboss-note-body h2{font-size:14px;}
 .ausboss-note-body h3{font-size:12.5px;text-transform:uppercase;letter-spacing:.06em;color:#a9c4c2;}
 .ausboss-note-body ul,.ausboss-note-body ol{margin:0 0 7px;padding-left:20px;}
+.ausboss-note-body ul{list-style:disc;}
+.ausboss-note-body ol{list-style:decimal;}
 .ausboss-note-body li{margin:2px 0;overflow-wrap:anywhere;}
 .ausboss-note-body hr{margin:8px 0;border:0;border-top:1px solid rgba(255,255,255,.08);}
 .ausboss-note-body code{padding:1px 4px;border-radius:3px;background:rgba(255,255,255,.08);font:11px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#e6f4f3;}
@@ -914,6 +918,16 @@ function graphLoraLoaders() {
 
 let openDialog = null;
 
+// The note keeps NOTE_TEXT_LIMIT characters of how-to text and cuts the rest,
+// so the editor refuses to Save past it instead of losing the end unseen.
+const TOO_LONG_START = "使用说明超出";
+
+function tooLongText(text) {
+  const over = noteTextOverflow(text);
+  if (!over) return "";
+  return `${TOO_LONG_START} ${over.toLocaleString("en-US")} 字——每条备注最多 ${NOTE_TEXT_LIMIT.toLocaleString("en-US")} 字。请缩短内容，或拆成两条备注后再保存。`;
+}
+
 function closeEditor() {
   if (!openDialog) return;
   openDialog.abort.abort();
@@ -1005,6 +1019,11 @@ async function openEditor(state) {
   const save = el("button", "ausboss-note-btn primary", "Save");
   save.type = "button";
   foot.append(error, el("span", "spacer"), cancel, save);
+  const refuseTooLong = (text) => {
+    const message = tooLongText(text);
+    if (message) error.textContent = message;
+    return Boolean(message);
+  };
   dialog.append(head, body, foot);
   overlay.append(dialog);
 
@@ -1012,7 +1031,7 @@ async function openEditor(state) {
   const form = el("div", "ausboss-note-dbody");
   form.style.padding = "0";
   form.style.overflow = "visible";
-  const title = input(draft.title, "Krea 2 Outpaint");
+  const title = input(draft.title, "Krea 2 扩图");
   const subtitle = input(draft.subtitle, "一句话说明这个工作流做什么");
   const author = input(draft.author, "你的名字");
   const accent = input(draft.accent, "#00b4aa");
@@ -1043,6 +1062,11 @@ async function openEditor(state) {
   bodyBox.placeholder = "## 怎么用\n\n1. 载入图片\n2. 拖动扩边\n3. 排队运行\n\nMarkdown：# 标题、**粗体**、`code`、[链接](https://...)、- 列表";
   form.append(field("使用说明（Markdown）", bodyBox,
     "可以用管道表格，以及 [teal]文字[/teal]、[green]、[amber]、[glow]，标签要成对闭合。"));
+  // Save would cut a text past the limit, so say so while it is typed.
+  bodyBox.addEventListener("input", () => {
+    const message = tooLongText(bodyBox.value);
+    if (message || error.textContent.startsWith(TOO_LONG_START)) error.textContent = message;
+  });
   const formatTools = el("div", "ausboss-note-mdtools");
   formatTools.setAttribute("role", "group");
   formatTools.setAttribute("aria-label", "给选中文字加格式，或插入表格");
@@ -1150,6 +1174,7 @@ async function openEditor(state) {
   body.append(form);
   jsonToggle.addEventListener("click", () => {
     if (!showingJson) {
+      if (refuseTooLong(bodyBox.value)) return;
       jsonBox.value = JSON.stringify(readForm(), null, 2);
       body.textContent = "";
       body.append(field("卡片 JSON", jsonBox, "就是存在工作流里的原文，点了保存才生效。"));
@@ -1157,7 +1182,9 @@ async function openEditor(state) {
     } else {
       // Going back to the form discards JSON edits that did not parse.
       try {
-        const parsed = normalizeNote(JSON.parse(jsonBox.value));
+        const raw = JSON.parse(jsonBox.value);
+        if (refuseTooLong(raw?.body)) return;
+        const parsed = normalizeNote(raw);
         Object.assign(draft, parsed);
         closeEditor();
         state.note = parsed;
@@ -1174,13 +1201,19 @@ async function openEditor(state) {
   const commit = () => {
     let next;
     if (showingJson) {
+      let raw;
       try {
-        next = normalizeNote(JSON.parse(jsonBox.value));
+        raw = JSON.parse(jsonBox.value);
       } catch {
         error.textContent = "这段 JSON 解析不了 - 改一下，或者点取消。";
         return;
       }
-    } else next = readForm();
+      if (refuseTooLong(raw?.body)) return;
+      next = normalizeNote(raw);
+    } else {
+      if (refuseTooLong(bodyBox.value)) return;
+      next = readForm();
+    }
     const enteringTile = next.layout === "tile" && state.note.layout !== "tile";
     state.note = next;
     state.valueWidget.value = serializeNote(next);

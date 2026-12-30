@@ -76,6 +76,40 @@ export function windowSeconds(info, first, last) {
   };
 }
 
+// The time of the source frame a stored start means. A run at the file's own
+// rate opens on the first frame at or after the start; at a set rate the
+// frame before would still be on screen then, so the start moves onto the
+// frame when only the rounding above separates them.
+// nodes/_video_load_helpers.start_on_frame mirrors this.
+export function startOnFrame(info, seconds) {
+  const start = Math.max(0, finite(seconds));
+  if (!(info?.fps > 0)) return start;
+  const frame = Math.ceil((start - TRIM_EPSILON) * info.fps) / info.fps;
+  return frame >= start && frame - start <= SECONDS_GRID - TRIM_EPSILON + 1e-9 ? frame : start;
+}
+
+// Output frames a set rate gives from `start` up to `end` (not included):
+// one every 1 / tickRate seconds, thinned by every nth. The last one starts
+// before the end by the same margin the backend uses (_frames_at_rate).
+export function framesUntil(start, end, tickRate, everyNth = 1) {
+  const nth = Math.max(1, Math.floor(finite(everyNth, 1)) || 1);
+  const ticks = Math.max(0, Math.ceil((finite(end) - TRIM_EPSILON - finite(start)) * finite(tickRate) - 1e-9));
+  return Math.ceil(ticks / nth);
+}
+
+// A free start -> end selection moved to start on `first`, at a set rate. The
+// end lands on hundredths, like every stored time, at a value that gives as
+// many output frames as before; 0 when it reaches the end of the video.
+export function slideWindow(info, values, first, tickRate) {
+  const duration = info.duration || info.count / info.fps;
+  const start = startOnFrame(info, values.start);
+  const end = finite(values.end) > 0 ? Math.min(finite(values.end), duration) : duration;
+  const ticks = framesUntil(start, end, tickRate);
+  const moved = windowSeconds(info, first, first).start_seconds;
+  const to = first / info.fps + ticks / tickRate;
+  return { start_seconds: moved, end_seconds: to >= duration - TRIM_EPSILON ? 0 : gridFloor(to + TRIM_EPSILON) };
+}
+
 // The rail spans frames 0..count-1 as equal cells. A frame's cell starts at
 // index/count; the boundary after the last frame is at 1.
 export function frameAtFraction(fraction, info) {
@@ -175,21 +209,30 @@ export function lengthMode({ maxFrames = 0, fixedFrames = 0, wired = null } = {}
   return "free";
 }
 
-// The n in a "<n>n+1" snap rule (8 for LTX, 4 for Wan); 1 for free.
-export function snapStep(rule) {
-  const match = /^\s*(\d+)\s*n\s*\+\s*1\s*$/i.exec(String(rule ?? ""));
+// The step and offset of a "<step>n+<offset>" snap rule: 8n+1 for LTX, 4n+1
+// for Wan, 17n+5 for MiniMax H3; free is a step of 1 from 1.
+function snapRuleParts(rule) {
+  const match = /^\s*(\d+)\s*n\s*\+\s*(\d+)\s*$/i.exec(String(rule ?? ""));
   const step = match ? Number(match[1]) : 1;
-  return step > 0 ? step : 1;
+  const offset = match ? Number(match[2]) : 1;
+  return step > 0 && offset > 0 ? { step, offset } : { step: 1, offset: 1 };
 }
 
-// A count the snap rule keeps (step * n + 1, at least 1). Direction 0 takes
-// the nearest, 1 the next at or above, -1 the next at or below - so a stepper
-// arrow always moves to a new valid count instead of rounding back.
+// The n in a snap rule (8 for LTX, 4 for Wan, 17 for H3); 1 for free.
+export function snapStep(rule) {
+  return snapRuleParts(rule).step;
+}
+
+// A count the snap rule keeps (step * n + offset, at least the offset).
+// Direction 0 takes the nearest, 1 the next at or above, -1 the next at or
+// below - so a stepper arrow always moves to a new valid count instead of
+// rounding back.
 export function snapToValid(count, rule, direction = 0) {
-  const step = snapStep(rule);
+  const { step, offset } = snapRuleParts(rule);
   const value = Math.max(1, Math.round(finite(count, 1)));
   if (step <= 1) return value;
-  const below = Math.floor((value - 1) / step) * step + 1;
+  if (value <= offset) return offset;
+  const below = Math.floor((value - offset) / step) * step + offset;
   const above = below === value ? value : below + step;
   if (direction > 0) return above;
   if (direction < 0) return below;
@@ -302,10 +345,9 @@ export function resampledFrames(info, values, everyNth = 1, cap = null, snap = "
   const nth = Math.max(1, Math.floor(finite(everyNth, 1)) || 1);
   const tickRate = finite(values.outputFps) * nth;
   const duration = info.duration || info.count / info.fps;
-  const start = Math.max(0, finite(values.start));
+  const start = startOnFrame(info, values.start);
   const end = finite(values.end) > 0 ? Math.min(finite(values.end), duration) : duration;
-  const ticks = Math.max(0, Math.ceil((end - start) * tickRate - TRIM_EPSILON));
-  let frames = Math.ceil(ticks / nth);
+  let frames = framesUntil(start, end, tickRate, nth);
   if (cap != null && cap > 0) frames = Math.min(frames, cap);
   frames = snapFrameCount(frames, snap);
   const first = frameWindow(info, start, values.end).first;
